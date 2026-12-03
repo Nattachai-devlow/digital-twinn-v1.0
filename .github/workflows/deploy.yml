@@ -1,0 +1,25 @@
+name: "Auto Deploy Digital-Twin-v1.0"
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Deploy to Nginx directory
+        run: |
+          rm -rf /var/www/digital-twin-v1.0/*
+          cp -r dist/* /var/www/digital-twin-v1.0/
+          sudo chcon -Rt httpd_sys_content_t /var/www/digital-twin-v1.0
