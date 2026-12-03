@@ -2,7 +2,7 @@ name: Auto Deploy Digital-Twin-v1.0
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   build-and-deploy:
@@ -21,5 +21,5 @@ jobs:
       - name: Deploy to Nginx directory
         run: |
           rm -rf /var/www/digital-twin-v1.0/*
-          cp -r dist/* /var/www/digital-twin-v1.0/
+          cp -r build/* /var/www/digital-twin-v1.0/
           sudo chcon -Rt httpd_sys_content_t /var/www/digital-twin-v1.0
