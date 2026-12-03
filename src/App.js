@@ -1,18 +1,117 @@
 // src/App.js
-import React, { useState, useMemo } from "react";
-import { ThemeProvider, CssBaseline, Box } from "@mui/material";
+import React, { useEffect, useState, useMemo } from "react";
+import { ThemeProvider, CssBaseline, Box, Button } from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 
 import SmartRoomCanvas from "./components/canvas/smartCanvas";
+import RoomDetailCanvas from "./components/canvas/RoomDetailCanvas";
 import EnvironmentDashboard from "./components/environmentDashboard";
+import OverviewCanvas from "./components/overview/OverviewCanvas";
+import NvrPage from "./components/cctv/NvrPage";
+import AnalyticsPage from "./components/analytics/AnalyticsPage";
+import EnergyPage from "./components/energy/EnergyPage";
+import MonitorPage from "./components/analytics/MonitorPage";
+import NetworkConfigPage from "./components/network/NetworkConfigPage";
+import { MONITORED_ROOMS } from "./components/overview/floorPlanData";
 
 import theme from "./components/ui/theme";
-import ProjectHeaderCard from "./components/ui/ProjectHeaderCard";
-import ActuatorControlBar from "./components/ui/ActuatorControlBar";
+import MainNav from "./components/ui/MainNav";
+import LedControlCard from "./components/ui/LedControlCard";
 import MqttControlPanel from "./components/ui/MqttControlPanel";
+import AlertLogPanel from "./components/overview/AlertLogPanel";
+import SceneControlBar from "./components/ui/SceneControlBar";
 import { useMqtt } from "./hooks/useMqtt";
+import { pushAudit } from "./hooks/auditLog";
+
+const getInitialView = () =>
+  new URLSearchParams(window.location.search).get("view");
 
 export default function App() {
   const [showNetworkInfo, setShowNetworkInfo] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [timeMode, setTimeMode] = useState("auto");
+  const [isDay, setIsDay] = useState(true);
+  const [skyProgress, setSkyProgress] = useState(0.42);
+  const [skyClock, setSkyClock] = useState("");
+  const [roomDetailId, setRoomDetailId] = useState(null);
+  const [showMqttConfig, setShowMqttConfig] = useState(false);
+  const [navTab, setNavTab] = useState(() =>
+    getInitialView() === "analytics" ? "analytics" : "overview"
+  );
+  const [monitorView, setMonitorView] = useState(
+    () => getInitialView() === "monitor"
+  );
+
+  const handleNavChange = (tab) => {
+    setNavTab(tab);
+    if (tab !== "overview") setRoomDetailId(null);
+    const labels = {
+      overview: "Overview",
+      cctv: "Live View",
+      network: "Network Configuration",
+      analytics: "Analytics Dashboard",
+      energy: "Energy Dashboard",
+    };
+    pushAudit("NAV", `Opened ${labels[tab] || tab}`);
+  };
+
+  const handleTimeModeChange = (mode) => {
+    setTimeMode(mode);
+    pushAudit("SCENE", `Time mode → ${String(mode).toUpperCase()}`);
+  };
+
+  const handleToggleAutoRotate = () => {
+    const next = !autoRotate;
+    setAutoRotate(next);
+    pushAudit("SCENE", `Auto-rotate ${next ? "enabled" : "disabled"}`);
+  };
+
+  const handleOpenMqttConfig = () => {
+    setShowMqttConfig(true);
+    pushAudit("SYSTEM", "Opened MQTT configuration");
+  };
+
+  useEffect(() => {
+    const apply = () => {
+      if (timeMode === "day") {
+        setIsDay(true);
+        setSkyProgress(0.42);
+        setSkyClock("");
+        return;
+      }
+      if (timeMode === "night") {
+        setIsDay(false);
+        setSkyProgress(0.5);
+        setSkyClock("");
+        return;
+      }
+
+      // Auto: อ้างอิงเวลาจริง (เขตเวลาไทย UTC+7)
+      const now = new Date();
+      const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+      const thai = new Date(utc + 7 * 3600000);
+      const hour = thai.getHours() + thai.getMinutes() / 60;
+      const day = hour >= 6 && hour < 18;
+      const progress = day
+        ? (hour - 6) / 12
+        : hour >= 18
+        ? (hour - 18) / 12
+        : (hour + 6) / 12;
+
+      setIsDay(day);
+      setSkyProgress(progress);
+      setSkyClock(
+        `${String(thai.getHours()).padStart(2, "0")}:${String(
+          thai.getMinutes()
+        ).padStart(2, "0")}`
+      );
+    };
+
+    apply();
+    if (timeMode !== "auto") return undefined;
+    const id = setInterval(apply, 60000);
+    return () => clearInterval(id);
+  }, [timeMode]);
 
   const {
     hasWokwiResponded,
@@ -33,6 +132,7 @@ export default function App() {
     tempHistory,
     humHistory,
     gasHistory,
+    pmHistory,
     systemInfo,
     toggleLED,
     toggleMQTTConnection,
@@ -45,14 +145,71 @@ export default function App() {
         pir: { detected: false },
         ultrasonic: { distance: "N/A" },
         mq2: { ppm: "N/A", status: "OFFLINE" },
+        outdoorPm: { pm25: "N/A", pm10: "N/A" },
       };
     }
     return sensorData;
   }, [hasWokwiResponded, sensorData]);
 
+  const detailRoom = useMemo(
+    () => MONITORED_ROOMS.find((r) => r.id === roomDetailId),
+    [roomDetailId]
+  );
+
+  // เปิดหน้ารายละเอียดห้องจาก location pin — บันทึก audit + ใช้ key ทำ page transition
+  const handleOpenRoomDetail = (id) => {
+    const room = MONITORED_ROOMS.find((r) => r.id === id);
+    if (!room) return;
+    setRoomDetailId(id);
+    pushAudit("ROOM", `Opened ${room.name} detail`);
+  };
+
+  // เปลี่ยน key เมื่อเปลี่ยนหน้า → remount wrapper ให้ animation ทำงานทุกครั้ง
+  const viewKey =
+    navTab !== "overview"
+      ? navTab
+      : detailRoom
+      ? `room:${detailRoom.id}`
+      : "overview";
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      {monitorView ? (
+        <MonitorPage
+          sensorData={displaySensorData}
+          tempHistory={hasWokwiResponded ? tempHistory : []}
+          humHistory={hasWokwiResponded ? humHistory : []}
+          gasHistory={hasWokwiResponded ? gasHistory : []}
+          pmHistory={hasWokwiResponded ? pmHistory : []}
+          connected={isConnected && hasWokwiResponded}
+          mqtt={{
+            broker,
+            setBroker,
+            port,
+            setPort,
+            username,
+            setUsername,
+            password,
+            setPassword,
+            showPassword,
+            setShowPassword,
+            isConnected,
+            connecting,
+            hasWokwiResponded,
+            toggleMQTTConnection,
+            systemInfo,
+            showNetworkInfo,
+            setShowNetworkInfo,
+          }}
+          onExit={() => {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("view");
+            window.history.replaceState({}, "", url.pathname + url.hash);
+            setMonitorView(false);
+          }}
+        />
+      ) : (
       <Box
         sx={{
           position: "relative",
@@ -61,45 +218,201 @@ export default function App() {
           overflow: "hidden",
         }}
       >
-        <SmartRoomCanvas leds={leds} sensorData={displaySensorData} />
-
-        {/* 1. Header Card (Top Left) */}
-        <ProjectHeaderCard />
-
-        {/* 2. Environment Dashboard (Bottom Left) */}
-        <EnvironmentDashboard
-          temp={displaySensorData.dht22.temp}
-          humidity={displaySensorData.dht22.humidity}
-          gas={displaySensorData.mq2.ppm}
-          tempHistory={hasWokwiResponded ? tempHistory : []}
-          humHistory={hasWokwiResponded ? humHistory : []}
-          gasHistory={hasWokwiResponded ? gasHistory : []}
+        <MainNav
+          value={navTab}
+          onChange={handleNavChange}
+          settingsActive={navTab === "network" || showMqttConfig}
+          onOpenNetworkConfig={() => handleNavChange("network")}
+          onOpenMqttConfig={handleOpenMqttConfig}
         />
 
-        {/* 3. MQTT Panel & Status (Top Right) */}
-        <MqttControlPanel
-          broker={broker}
-          setBroker={setBroker}
-          port={port}
-          setPort={setPort}
-          username={username}
-          setUsername={setUsername}
-          password={password}
-          setPassword={setPassword}
-          showPassword={showPassword}
-          setShowPassword={setShowPassword}
-          isConnected={isConnected}
-          connecting={connecting}
-          hasWokwiResponded={hasWokwiResponded}
-          onToggleConnect={toggleMQTTConnection}
-          systemInfo={systemInfo}
-          showNetworkInfo={showNetworkInfo}
-          setShowNetworkInfo={setShowNetworkInfo}
-        />
+        {/* Page transition wrapper — key เปลี่ยนตามหน้า ทำให้ animation เล่นทุกครั้ง */}
+        <Box
+          key={viewKey}
+          className="page-transition"
+          sx={{ position: "absolute", inset: 0 }}
+        >
+        {navTab === "network" ? (
+          <NetworkConfigPage />
+        ) : navTab === "cctv" ? (
+          /* หน้า NVR — รีโมทดูกล้อง CCTV แบบตาราง (กล้องโมเดล + กล้อง IP เพิ่มเติม) */
+          <NvrPage
+            leds={leds}
+            sensorData={displaySensorData}
+            isDay={isDay}
+            twinConnected={isConnected && hasWokwiResponded}
+          />
+        ) : navTab === "analytics" ? (
+          /* หน้า Analytics Dashboard — info graphic ละเอียด + Alert Log + Audit Log */
+          <AnalyticsPage
+            sensorData={displaySensorData}
+            tempHistory={hasWokwiResponded ? tempHistory : []}
+            humHistory={hasWokwiResponded ? humHistory : []}
+            gasHistory={hasWokwiResponded ? gasHistory : []}
+            pmHistory={hasWokwiResponded ? pmHistory : []}
+            connected={isConnected && hasWokwiResponded}
+            leds={leds}
+            isDay={isDay}
+          />
+        ) : navTab === "energy" ? (
+          <EnergyPage />
+        ) : detailRoom ? (
+          <>
+            {/* หน้ารายละเอียดห้องย่อย — Bedroom ใช้โมเดล Smart Room,
+                ห้องอื่นๆ ดึงเฉพาะส่วนของห้องมาแสดง 3D แบบเดียวกัน */}
+            {detailRoom.type === "master_bedroom" ? (
+              <SmartRoomCanvas
+                leds={leds}
+                sensorData={displaySensorData}
+                autoRotate={autoRotate}
+                isDay={isDay}
+                skyProgress={skyProgress}
+              />
+            ) : (
+              <RoomDetailCanvas
+                room={detailRoom}
+                leds={leds}
+                sensorData={displaySensorData}
+                autoRotate={autoRotate}
+                isDay={isDay}
+                skyProgress={skyProgress}
+              />
+            )}
 
-        {/* 4. Actuator Control Bar (Bottom Center) */}
-        <ActuatorControlBar leds={leds} onToggleLED={toggleLED} />
+            <Button
+              variant="outlined"
+              color="primary"
+              className="btn-glow-outlined"
+              size="small"
+              startIcon={<ArrowBackIcon />}
+              onClick={() => setRoomDetailId(null)}
+              sx={{
+                position: "absolute",
+                top: 76,
+                left: 16,
+                zIndex: 40,
+                fontWeight: 700,
+                letterSpacing: "1px",
+                textTransform: "none",
+                borderRadius: 0,
+                backgroundColor: "rgba(16, 16, 19, 0.85)",
+                backdropFilter: "blur(10px)",
+                clipPath:
+                  "polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)",
+                "&:hover": {
+                  boxShadow: "0 0 16px rgba(225, 29, 46, 0.45)",
+                  borderColor: "primary.light",
+                  backgroundColor: "rgba(225, 29, 46, 0.12)",
+                },
+              }}
+            >
+              Back to Overview
+            </Button>
+
+            {/* 1. Alert Log (ด้านซ้าย — เหมือนหน้า Overview) */}
+            <Box
+              sx={{
+                position: "absolute",
+                top: 124,
+                left: 16,
+                width: 250,
+                zIndex: 10,
+              }}
+            >
+              <AlertLogPanel />
+            </Box>
+
+            {/* 2. แถบขวา: ENV DATA อยู่บน + LED CONTROL อยู่ด้านล่าง
+                - ทุกห้อง: Temp + Hum
+                - ห้องครัว: เพิ่ม Smoke/Gas */}
+            <Box
+              sx={{
+                position: "absolute",
+                top: 108,
+                right: 16,
+                zIndex: 10,
+                display: "flex",
+                flexDirection: "column",
+                gap: 1.5,
+                width: 360,
+                maxHeight: "calc(100vh - 124px)",
+              }}
+            >
+              <EnvironmentDashboard
+                temp={displaySensorData.dht22.temp}
+                humidity={displaySensorData.dht22.humidity}
+                gas={displaySensorData.mq2.ppm}
+                tempHistory={hasWokwiResponded ? tempHistory : []}
+                humHistory={hasWokwiResponded ? humHistory : []}
+                gasHistory={hasWokwiResponded ? gasHistory : []}
+                showGas={detailRoom.type === "kitchen"}
+                roomName={detailRoom.name}
+                inline
+              />
+              <LedControlCard
+                room={detailRoom}
+                leds={leds}
+                onToggleLED={toggleLED}
+                inline
+              />
+            </Box>
+          </>
+        ) : (
+          <OverviewCanvas
+            leds={leds}
+            sensorData={displaySensorData}
+            tempHistory={hasWokwiResponded ? tempHistory : []}
+            humHistory={hasWokwiResponded ? humHistory : []}
+            gasHistory={hasWokwiResponded ? gasHistory : []}
+            pmHistory={hasWokwiResponded ? pmHistory : []}
+            autoRotate={autoRotate}
+            isDay={isDay}
+            skyProgress={skyProgress}
+            onRoomSelect={handleOpenRoomDetail}
+            onOpenEnergy={() => handleNavChange("energy")}
+            cctvConnected={isConnected && hasWokwiResponded}
+            connected={isConnected && hasWokwiResponded}
+          />
+        )}
+        </Box>
+
+        {/* Configuration MQTT — Card เชื่อมต่อ HiveMQ เปิดจากเมนู Setting (ใช้ได้ทุกหน้า) */}
+        {showMqttConfig && (
+          <MqttControlPanel
+            broker={broker}
+            setBroker={setBroker}
+            port={port}
+            setPort={setPort}
+            username={username}
+            setUsername={setUsername}
+            password={password}
+            setPassword={setPassword}
+            showPassword={showPassword}
+            setShowPassword={setShowPassword}
+            isConnected={isConnected}
+            connecting={connecting}
+            hasWokwiResponded={hasWokwiResponded}
+            onToggleConnect={toggleMQTTConnection}
+            systemInfo={systemInfo}
+            showNetworkInfo={showNetworkInfo}
+            setShowNetworkInfo={setShowNetworkInfo}
+            onClose={() => setShowMqttConfig(false)}
+          />
+        )}
+
+        {/* Floating 3D control: auto-rotate + day/night/auto (เฉพาะหน้า 3D) */}
+        {navTab === "overview" && (
+          <SceneControlBar
+            autoRotate={autoRotate}
+            onToggleAutoRotate={handleToggleAutoRotate}
+            timeMode={timeMode}
+            onTimeModeChange={handleTimeModeChange}
+            clockText={skyClock}
+            isDay={isDay}
+          />
+        )}
       </Box>
+      )}
     </ThemeProvider>
   );
 }

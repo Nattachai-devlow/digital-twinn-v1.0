@@ -20,6 +20,7 @@ import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import CloseIcon from "@mui/icons-material/Close";
 
 import ConnectionStatusCard from "../connectionStatusCard";
 
@@ -41,25 +42,29 @@ export default function MqttControlPanel({
   systemInfo,
   showNetworkInfo,
   setShowNetworkInfo,
+  onClose,
 }) {
   return (
     <Card
+      className="hud-frame hud-sweep"
       elevation={3}
       sx={{
         position: "absolute",
-        top: 20,
-        right: 20,
+        top: 76,
+        right: 16,
         width: 320,
-        zIndex: 10,
-        backdropFilter: "blur(12px)",
-        backgroundColor: "rgba(255, 255, 255, 0.88)",
-        maxHeight: "90vh",
+        zIndex: 60,
+        borderRadius: 0,
+        maxHeight: "calc(100vh - 100px)",
         overflowY: "auto",
+        backgroundColor: "rgba(12, 12, 12, 0.96)",
+        backdropFilter: "blur(12px)",
       }}
     >
+      <div className="sweep-line" />
       <CardContent>
         <Stack spacing={1.5}>
-          {/* Header จัดแนวระดับเดียวกันกับไอคอนแนวนอนสมบูรณ์แบบ */}
+          {/* Header ชื่อ Configuration MQTT + ปุ่มปิด */}
           <Stack
             direction="row"
             alignItems="center"
@@ -68,20 +73,32 @@ export default function MqttControlPanel({
           >
             <SensorsIcon
               color="primary"
-              sx={{ fontSize: 28, display: "flex" }}
+              sx={{
+                fontSize: 28,
+                display: "flex",
+                filter: "drop-shadow(0 0 6px rgba(255, 77, 90, 0.55))",
+              }}
             />
             <Typography
               variant="subtitle1"
               fontWeight="bold"
+              className="text-glow-soft"
               sx={{
                 m: 0,
                 p: 0,
                 lineHeight: 1.9,
                 display: "inline-block",
+                flexGrow: 1,
+                letterSpacing: "1.5px",
               }}
             >
-              HiveMQ / Wokwi
+              Configuration MQTT
             </Typography>
+            {onClose && (
+              <IconButton size="small" onClick={onClose} aria-label="close">
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            )}
           </Stack>
 
           <ConnectionStatusCard
@@ -146,14 +163,20 @@ export default function MqttControlPanel({
           <Button
             variant={isConnected ? "outlined" : "contained"}
             color={isConnected ? "error" : "primary"}
+            className={isConnected ? "btn-glow-outlined" : "btn-glow-contained"}
             fullWidth
             onClick={onToggleConnect}
+            sx={{
+              letterSpacing: "1px",
+              clipPath:
+                "polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px)",
+            }}
           >
             {isConnected
-              ? "Disconnect"
+              ? "DISCONNECT"
               : connecting
-                ? "Connecting..."
-                : "Connect Broker"}
+                ? "CONNECTING..."
+                : "CONNECT BROKER"}
           </Button>
 
           {isConnected && (
@@ -184,7 +207,11 @@ export default function MqttControlPanel({
               <Collapse in={showNetworkInfo}>
                 <Paper
                   variant="outlined"
-                  sx={{ p: 1.5, bg: "#f8fafc", borderRadius: 2 }}
+                  sx={{
+                    p: 1.5,
+                    bgcolor: "rgba(7, 7, 7, 0.7)",
+                    borderRadius: 0,
+                  }}
                 >
                   <Stack spacing={0.5}>
                     <Typography variant="caption" color="text.secondary">

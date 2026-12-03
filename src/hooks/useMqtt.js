@@ -14,17 +14,24 @@ export function useMqtt() {
   const [password, setPassword] = useState("JuniorG4me@PRM");
   const [showPassword, setShowPassword] = useState(false);
 
-  const [leds, setLeds] = useState({ 1: false, 2: false, 3: false });
+  const [leds, setLeds] = useState({
+    1: false,
+    2: false,
+    3: false,
+    4: false,
+  });
   const [sensorData, setSensorData] = useState({
     dht22: { temp: "N/A", humidity: "N/A" },
     pir: { detected: false },
     ultrasonic: { distance: "N/A" },
     mq2: { ppm: "N/A", status: "N/A" },
+    outdoorPm: { pm25: "N/A", pm10: "N/A" },
   });
 
   const [tempHistory, setTempHistory] = useState([]);
   const [humHistory, setHumHistory] = useState([]);
   const [gasHistory, setGasHistory] = useState([]);
+  const [pmHistory, setPmHistory] = useState([]);
 
   const [systemInfo, setSystemInfo] = useState({
     ip: "-",
@@ -36,7 +43,7 @@ export function useMqtt() {
   });
 
   const mqttClientRef = useRef(null);
-  const manualLockRef = useRef({ 1: 0, 2: 0, 3: 0 });
+  const manualLockRef = useRef({ 1: 0, 2: 0, 3: 0, 4: 0 });
 
   const publishMQTT = useCallback((topicName, msg) => {
     if (mqttClientRef.current && mqttClientRef.current.isConnected()) {
@@ -68,10 +75,12 @@ export function useMqtt() {
         pir: { detected: false },
         ultrasonic: { distance: "N/A" },
         mq2: { ppm: "N/A", status: "N/A" },
+        outdoorPm: { pm25: "N/A", pm10: "N/A" },
       });
       setTempHistory([]);
       setHumHistory([]);
       setGasHistory([]);
+      setPmHistory([]);
       return;
     }
 
@@ -100,6 +109,7 @@ export function useMqtt() {
         pir: { detected: false },
         ultrasonic: { distance: "N/A" },
         mq2: { ppm: "N/A", status: "N/A" },
+        outdoorPm: { pm25: "N/A", pm10: "N/A" },
       });
     };
 
@@ -174,6 +184,44 @@ export function useMqtt() {
               { time: timeStr, value: ppmVal },
             ]);
           }
+        } else if (rxTopic === "home/sensor/pm25") {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) {
+            const pm25 = Math.round(val);
+            setSensorData((prev) => ({
+              ...prev,
+              outdoorPm: { ...prev.outdoorPm, pm25 },
+            }));
+            setPmHistory((prev) => {
+              const last = prev[prev.length - 1];
+              if (last && last.time === timeStr) {
+                return [...prev.slice(0, -1), { ...last, pm25 }];
+              }
+              return [
+                ...prev.slice(-14),
+                { time: timeStr, pm25, pm10: last?.pm10 ?? null },
+              ];
+            });
+          }
+        } else if (rxTopic === "home/sensor/pm10") {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) {
+            const pm10 = Math.round(val);
+            setSensorData((prev) => ({
+              ...prev,
+              outdoorPm: { ...prev.outdoorPm, pm10 },
+            }));
+            setPmHistory((prev) => {
+              const last = prev[prev.length - 1];
+              if (last && last.time === timeStr) {
+                return [...prev.slice(0, -1), { ...last, pm10 }];
+              }
+              return [
+                ...prev.slice(-14),
+                { time: timeStr, pm25: last?.pm25 ?? null, pm10 },
+              ];
+            });
+          }
         } else if (rxTopic.startsWith("home/actuator/status/led")) {
           const ledId = rxTopic.replace("home/actuator/status/led", "");
           if (Date.now() > (manualLockRef.current[ledId] || 0)) {
@@ -231,6 +279,7 @@ export function useMqtt() {
     tempHistory,
     humHistory,
     gasHistory,
+    pmHistory,
     systemInfo,
     toggleLED,
     toggleMQTTConnection,
