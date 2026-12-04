@@ -242,7 +242,15 @@ export function DetailedRoom({
           <SensorLabel
             position={[-1.75, 2.25, 0.5]}
             title="🌡️ DHT22 Sensor"
-            content={`Temp: ${sensorData.dht22.temp}°C | Hum: ${sensorData.dht22.humidity}%`}
+            content={
+              sensorData?.rooms?.master?.hasData
+                ? `Temp: ${Number(sensorData.rooms.master.temp).toFixed(
+                    1,
+                  )}°C | Hum: ${Number(
+                    sensorData.rooms.master.humidity,
+                  ).toFixed(1)}%`
+                : "No data"
+            }
           />
         </>
       )}

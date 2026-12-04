@@ -101,7 +101,7 @@ export default function EnvironmentDashboard({
                 className="data-readout"
                 sx={{ color: "#ff4d5a" }}
               >
-                {temp} °C
+                {temp === null || temp === undefined ? "No data" : `${temp} °C`}
               </Typography>
             </Box>
 
@@ -176,7 +176,9 @@ export default function EnvironmentDashboard({
                 className="data-readout"
                 sx={{ color: "#38bdf8" }}
               >
-                {humidity} %
+                {humidity === null || humidity === undefined
+                  ? "No data"
+                  : `${humidity} %`}
               </Typography>
             </Box>
 

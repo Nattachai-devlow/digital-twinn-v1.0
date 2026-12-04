@@ -1,686 +1,378 @@
 // src/components/overview/AlertLogPanel.jsx
-// Log ตรวจจับ/แจ้งเตือนพฤติกรรม (temp, hum, gas, motion, system)
-// NOTE: ตอนนี้ใช้ข้อมูลตัวอย่าง (DEMO) ไว้ก่อน
-//       ภายหลังจะรับค่าจริงจาก MQTT (อุปกรณ์) และ log จริงจาก Supabase
-//       โดยส่งเข้ามาทาง prop `logs` (ดู LogEntry ด้านล่าง)
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  Paper,
-  Box,
-  Typography,
-  Stack,
-  Chip,
-  Divider,
-  Tooltip,
-  IconButton,
-} from "@mui/material";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Html, Line, OrbitControls } from "@react-three/drei";
+import { Paper, Box, Typography, Stack, Chip, Divider, Tooltip, IconButton } from "@mui/material";
 import ThermostatIcon from "@mui/icons-material/Thermostat";
 import WaterDropIcon from "@mui/icons-material/WaterDrop";
-import Co2Icon from "@mui/icons-material/Co2";
-import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
+import AirIcon from "@mui/icons-material/Air";
+import BoltIcon from "@mui/icons-material/Bolt";
+import VideocamIcon from "@mui/icons-material/Videocam";
 import SensorsIcon from "@mui/icons-material/Sensors";
-import StraightenIcon from "@mui/icons-material/Straighten";
-import LightbulbIcon from "@mui/icons-material/Lightbulb";
-import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloseIcon from "@mui/icons-material/Close";
+import MyLocationIcon from "@mui/icons-material/MyLocation";
+import HouseOverview from "./HouseOverview";
+import { ROOMS, roomBounds } from "./floorPlanData";
+import { useSettings } from "../../context/SettingsContext";
 
-import { ROOMS } from "./floorPlanData";
-
-const LEVELS = {
-  info: { color: "#38bdf8", label: "INFO" },
-  warn: { color: "#f59e0b", label: "WARN" },
-  alert: { color: "#ef4444", label: "ALERT" },
-};
-
+const ACCENT = "#8f1d26";
 const CATEGORIES = {
-  temp: { icon: <ThermostatIcon sx={{ fontSize: 14 }} />, label: "TEMP" },
-  hum: { icon: <WaterDropIcon sx={{ fontSize: 14 }} />, label: "HUM" },
-  gas: { icon: <Co2Icon sx={{ fontSize: 14 }} />, label: "GAS" },
-  motion: { icon: <DirectionsRunIcon sx={{ fontSize: 14 }} />, label: "MOTION" },
-  distance: {
-    icon: <StraightenIcon sx={{ fontSize: 14 }} />,
-    label: "DISTANCE",
-  },
-  light: { icon: <LightbulbIcon sx={{ fontSize: 14 }} />, label: "LIGHT" },
-  system: { icon: <SensorsIcon sx={{ fontSize: 14 }} />, label: "SYSTEM" },
+  temp: { icon: <ThermostatIcon sx={{ fontSize: 12 }} />, label: "TEMP" },
+  hum: { icon: <WaterDropIcon sx={{ fontSize: 12 }} />, label: "HUM" },
+  pm: { icon: <AirIcon sx={{ fontSize: 12 }} />, label: "PM2.5" },
+  power: { icon: <BoltIcon sx={{ fontSize: 12 }} />, label: "LOAD" },
+  cctv: { icon: <VideocamIcon sx={{ fontSize: 12 }} />, label: "CCTV" },
+  gas: { icon: <AirIcon sx={{ fontSize: 12 }} />, label: "MQ2" },
+  system: { icon: <SensorsIcon sx={{ fontSize: 12 }} />, label: "SYSTEM" },
 };
 
-/**
- * LogEntry (โครงสร้างที่เตรียมไว้สำหรับข้อมูลจริง)
- * {
- *   id: string,
- *   time: string,              // "HH:MM"
- *   date: string,              // "20 พ.ย. 2026"
- *   fullTime: string,          // "20 พ.ย. 2026, 14:32:07"
- *   level: "info" | "warn" | "alert",
- *   category: "temp" | "hum" | "gas" | "motion" | "distance" | "light" | "system",
- *   roomId?: string,           // อ้างอิง ROOMS[].id
- *   device?: string,           // e.g. "MQ-2 Gas/Smoke", "LED 1 · Main Ceiling"
- *   message: string,
- *   detail: string,            // รายละเอียดเฉพาะอุปกรณ์
- *   reading?: string,          // ค่าที่วัดได้ e.g. "3,420 PPM"
- * }
- */
-
-const toNum = (v) => {
-  const n = typeof v === "number" ? v : parseFloat(v);
-  return Number.isFinite(n) ? n : null;
-};
-
-function fmtTime(d) {
-  return `${String(d.getHours()).padStart(2, "0")}:${String(
-    d.getMinutes()
-  ).padStart(2, "0")}`;
+function withAlpha(hex, a) {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.replace(/(.)/g, "$1$1") : h, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
+const toNum = (v) => { const n = typeof v === "number" ? v : parseFloat(v); return Number.isFinite(n) ? n : null; };
+const fmtTime = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const fmtTimeSec = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+const dateFmt = new Intl.DateTimeFormat("th-TH", { day: "2-digit", month: "short", year: "numeric", calendar: "gregory" });
+const fullFmt = new Intl.DateTimeFormat("th-TH", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", calendar: "gregory" });
 
-const dateFmt = new Intl.DateTimeFormat("th-TH", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  calendar: "gregory",
-});
-
-const fullFmt = new Intl.DateTimeFormat("th-TH", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  calendar: "gregory",
-});
-
-// สร้าง log ตัวอย่าง (จะถูกแทนที่ด้วยข้อมูลจริงจาก MQTT/Supabase)
-// รายละเอียดถูกกำหนดให้ตรงกับอุปกรณ์ที่ติดตั้งจริงในแต่ละห้อง
 function buildDemoLogs(sensorData) {
   const now = Date.now();
-  const t = toNum(sensorData?.dht22?.temp);
-  const h = toNum(sensorData?.dht22?.humidity);
-  const gas = toNum(sensorData?.mq2?.ppm);
-  const dist = toNum(sensorData?.ultrasonic?.distance);
-
-  const kitchenTemp = t !== null ? +(t + 2.4).toFixed(1) : 30.6;
-  const bathHum = h !== null ? Math.round(h + 14) : 82;
-  const gasPpm = gas !== null ? gas : 3420;
-  const distance = dist !== null && dist >= 0 ? dist : 24;
-
-  const mk = (
-    mins,
-    level,
-    category,
-    roomId,
-    device,
-    message,
-    detail,
-    reading
-  ) => {
+  const kitchen = getRoomEnvironment("kitchen", sensorData);
+  const bath = getRoomEnvironment("bath", sensorData);
+  const master = getRoomEnvironment("master", sensorData);
+  const living = getRoomEnvironment("living", sensorData);
+  const fmtTemp = (env) =>
+    env.hasData ? `${env.temp.toFixed(1)}C` : "No data";
+  const fmtHum = (env) =>
+    env.hasData ? `${Math.round(env.hum)}%` : "No data";
+  const mk = (mins, level, category, roomId, device, message, detail, reading, customPos = null) => {
     const d = new Date(now - mins * 60000);
-    return {
-      id: `${category}-${mins}`,
-      time: fmtTime(d),
-      date: dateFmt.format(d),
-      fullTime: fullFmt.format(d),
-      level,
-      category,
-      roomId,
-      device,
-      message,
-      detail,
-      reading,
-    };
+    return { id: `${category}-${mins}`, time: fmtTime(d), timeSec: fmtTimeSec(d), date: dateFmt.format(d), fullTime: fullFmt.format(d), level, category, roomId, device, message, detail, reading, customPos };
   };
-
+  const mq2 = toNum(sensorData?.mq2?.ppm);
+  const mq2Val = mq2 !== null ? Math.round(mq2) : 742;
   return [
-    mk(
-      2,
-      "alert",
-      "gas",
-      "kitchen",
-      "MQ-2 Gas/Smoke",
-      "Gas / smoke level elevated",
-      `ค่าก๊าซ/ควันในห้องครัวสูงถึง ${gasPpm.toLocaleString()} PPM เกินเกณฑ์ danger 3,000 PPM ควรตรวจสอบเตาทำอาหารและระบายอากาศ`,
-      `${gasPpm.toLocaleString()} PPM`
-    ),
-    mk(
-      7,
-      "warn",
-      "temp",
-      "kitchen",
-      "DHT22",
-      `Temp above optimal (${kitchenTemp.toFixed(1)}°C)`,
-      `อุณหภูมิห้องครัว ${kitchenTemp.toFixed(1)}°C สูงกว่าช่วงเหมาะสม 26–31°C (offset +2.4°C จากเซนเซอร์หลัก)`,
-      `${kitchenTemp.toFixed(1)} °C`
-    ),
-    mk(
-      14,
-      "warn",
-      "hum",
-      "bath",
-      "Humidity Probe",
-      `Humidity spike (${bathHum}%)`,
-      `ความชื้นในห้องน้ำเพิ่มถึง ${bathHum}% เกินช่วง 60–80% อาจเกิดจากไอน้ำหลังอาบน้ำ`,
-      `${bathHum} %`
-    ),
-    mk(
-      23,
-      "info",
-      "distance",
-      "living",
-      "Ultrasonic",
-      "Ultrasonic distance updated",
-      `เซนเซอร์วัดระยะในห้อง Living Room ตรวจจับวัตถุที่ ${distance} cm บริเวณโซนนั่ง`,
-      `${distance} cm`
-    ),
-    mk(
-      41,
-      "info",
-      "light",
-      "master",
-      "LED 1 · Main Ceiling",
-      "Bedroom ceiling light turned ON",
-      "สถานะไฟเพดานห้องนอนเปลี่ยนเป็น ON ผ่านคำสั่ง MQTT topic home/actuator/control/led/1",
-      "ON"
-    ),
-    mk(
-      1500,
-      "info",
-      "system",
-      "master",
-      "DHT22",
-      "DHT22 sensor reconnected",
-      "เซนเซอร์อุณหภูมิ/ความชื้นกลับมาเชื่อมต่อและเริ่มส่งค่า telemetry ผ่าน home/sensor/temp และ home/sensor/humidity",
-      "ONLINE"
-    ),
+    mk(2, "alert", "power", "kitchen", "PZEM-004T", "High electrical load detected", "Main AC load exceeded safe threshold.", "2,850 W"),
+    mk(4, "alert", "gas", "kitchen", "MQ-2 - Kitchen", `Gas/smoke level elevated (${mq2Val} ppm)`, "MQ-2 detected elevated combustible gas/smoke concentration in kitchen.", `${mq2Val} ppm`),
+    mk(6, "alert", "cctv", "living", "CCTV - Entrance", "Person detected at front zone", "CCTV detected movement at front entrance.", "PERSON", [-5.6, 0.12, 1.2]),
+    mk(11, "warn", "pm", "living", "PMS5003", "Outdoor PM2.5 elevated", "Outdoor PM2.5 reading reached 58 ug/m3.", "58 ug/m3", [-6.8, 0.12, -3.2]),
+    mk(18, "warn", "temp", "kitchen", "DHT22 #3 - Kitchen", `Kitchen temp (${fmtTemp(kitchen)})`, "Kitchen temperature is above comfort range.", fmtTemp(kitchen)),
+    mk(27, "warn", "hum", "bath", "DHT22 #4 - Bathroom", `Bathroom humidity (${fmtHum(bath)})`, "Bathroom humidity is above normal range.", fmtHum(bath)),
+    mk(39, "info", "cctv", "master", "CCTV - Rear Yard", "Person detected at rear yard", "CCTV detected movement at rear yard.", "PERSON", [4.8, 0.12, -5.2]),
+    mk(52, "info", "temp", "master", "DHT22 #1 - Bedroom", `Bedroom climate (${fmtTemp(master)})`, "Bedroom temperature is within comfort range.", fmtTemp(master)),
+    mk(68, "info", "hum", "living", "DHT22 #2 - Living", `Living room DHT22 (${fmtHum(living)})`, "Living room sensor telemetry synced via MQTT.", fmtHum(living)),
   ];
 }
 
-function AlertEntries({ entries, expanded = false }) {
-  const metaSize = expanded ? 9.5 : 8.5;
+function getActiveAlert(entries, selectedId) {
+  if (selectedId) { const s = entries.find((e) => e.id === selectedId); if (s) return s; }
+  return entries.find((e) => e.level === "alert" || e.level === "warn") || entries[0] || null;
+}
+function buildAlertSummary(entries) {
+  const byDevice = new Map();
+  entries.forEach((e) => {
+    const dev = e.device || "System";
+    const cur = byDevice.get(dev) || { device: dev, total: 0 };
+    cur.total += 1;
+    byDevice.set(dev, cur);
+  });
+  const devices = Array.from(byDevice.values()).sort((a, b) => b.total - a.total);
+  return { total: entries.length, devices };
+}
+function getRoomEnvironment(roomId, sensorData) {
+  const live = sensorData?.rooms?.[roomId];
+  const hasData = Boolean(live?.hasData);
+  return {
+    temp: hasData ? toNum(live.temp) : null,
+    hum: hasData ? toNum(live.humidity) : null,
+    hasData,
+  };
+}
+function getEntryWorldPos(entry) {
+  if (Array.isArray(entry?.customPos) && entry.customPos.length === 3) return entry.customPos;
+  const room = ROOMS.find((r) => r.id === entry?.roomId);
+  if (room) { const b = roomBounds(room); return [b.cx, 0.12, b.cz]; }
+  return [0, 0.12, 0];
+}
+
+function MinimalAlarmBeacon({ entry, isSelected, showPopover, onSelectBeacon, compact }) {
+  const pulseRef = useRef();
+  const travelerRef = useRef();
+  const pos = useMemo(() => getEntryWorldPos(entry), [entry]);
+  const cat = CATEGORIES[entry?.category] || CATEGORIES.system;
+  const room = ROOMS.find((r) => r.id === entry?.roomId);
+  const isCritical = entry?.level === "alert" || entry?.level === "warn";
+  const beamHeight = compact ? 2.0 : 2.6;
+  const color = ACCENT;
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (pulseRef.current) {
+      const cycle = (t * (isCritical ? 0.9 : 0.55)) % 1;
+      pulseRef.current.scale.set(0.7 + cycle * 1.6, 0.7 + cycle * 1.6, 1);
+      pulseRef.current.material.opacity = (1 - cycle) * 0.55;
+    }
+    if (travelerRef.current) {
+      const flow = (t * 1.0) % 1;
+      travelerRef.current.position.y = flow * beamHeight;
+      const fade = Math.sin(flow * Math.PI);
+      travelerRef.current.material.opacity = fade * 0.9;
+      travelerRef.current.scale.setScalar(0.8 + fade * 0.35);
+    }
+  });
 
   return (
-    <Box
-      sx={{
-        flexGrow: 1,
-        minHeight: 0,
-        overflowY: "auto",
-        px: expanded ? 2 : 1.5,
-        py: expanded ? 2 : 1,
-      }}
-    >
-      {entries.length === 0 ? (
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ fontSize: expanded ? 12 : 10 }}
-        >
-          ยังไม่มีการแจ้งเตือน
-        </Typography>
-      ) : (
-        <Box
-          sx={{
-            display: expanded ? "grid" : "block",
-            gridTemplateColumns: expanded
-              ? { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" }
-              : undefined,
-            gap: expanded ? 1.25 : 0,
-          }}
-        >
-          {entries.map((entry, idx) => {
-            const level = LEVELS[entry.level] || LEVELS.info;
-            const cat = CATEGORIES[entry.category] || CATEGORIES.system;
-            const room = ROOMS.find((r) => r.id === entry.roomId);
-            return expanded ? (
-              <Box
-                key={entry.id || idx}
-                sx={{
-                  p: 1.25,
-                  border: "1px solid rgba(225,29,46,0.2)",
-                  background:
-                    "linear-gradient(150deg, rgba(225,29,46,0.08), rgba(8,8,10,0.4))",
-                  "&:hover": {
-                    borderColor: level.color,
-                    boxShadow: `0 0 18px ${level.color}22`,
-                  },
-                }}
-              >
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  spacing={0.9}
-                  sx={{ mb: 0.9 }}
-                >
-                  <Box
-                    sx={{
-                      width: 28,
-                      height: 28,
-                      flexShrink: 0,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: level.color,
-                      border: `1px solid ${level.color}66`,
-                      background: `${level.color}1a`,
-                    }}
-                  >
-                    {cat.icon}
-                  </Box>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontSize: 10.5,
-                      fontWeight: 800,
-                      letterSpacing: "0.5px",
-                      color: level.color,
-                    }}
-                  >
-                    {level.label}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    sx={{ fontSize: 9.5, color: "text.secondary" }}
-                  >
-                    {cat.label}
-                  </Typography>
-                  {room && (
-                    <Chip
-                      label={room.name}
-                      size="small"
-                      sx={{
-                        height: 17,
-                        fontSize: 9,
-                        fontWeight: 700,
-                        color: "#ededed",
-                        backgroundColor: "rgba(255,255,255,0.07)",
-                        "& .MuiChip-label": { px: 0.7 },
-                      }}
-                    />
-                  )}
-                  <Box sx={{ flexGrow: 1 }} />
-                  <Typography
-                    variant="caption"
-                    className="data-readout"
-                    sx={{ fontSize: 10, color: "text.disabled" }}
-                  >
-                    {entry.time} น.
-                  </Typography>
+    <group position={pos}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.22, 0.32, 36]} />
+        <meshBasicMaterial color={color} transparent opacity={isSelected ? 0.95 : 0.7} />
+      </mesh>
+      <mesh ref={pulseRef} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.26, 0.36, 36]} />
+        <meshBasicMaterial color={color} transparent opacity={0.45} />
+      </mesh>
+      <Line points={[[0, 0, 0], [0, beamHeight, 0]]} color={color} lineWidth={isSelected ? 1.6 : 1} transparent opacity={isSelected ? 0.7 : 0.35} />
+      <mesh ref={travelerRef} position={[0, 0.5, 0]}>
+        <sphereGeometry args={[isSelected ? 0.065 : 0.05, 14, 14]} />
+        <meshBasicMaterial color={color} transparent opacity={0.85} />
+      </mesh>
+
+      <Html position={[0, beamHeight, 0]} center distanceFactor={compact ? 26 : 20} zIndexRange={[100, 0]} style={{ pointerEvents: "auto" }}>
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", transform: "translateY(-100%)" }}>
+          {showPopover && (
+            <Box
+              onClick={(e) => e.stopPropagation()}
+              sx={{
+                mb: 0.45, px: compact ? 0.65 : 0.85, py: compact ? 0.35 : 0.5,
+                minWidth: compact ? 104 : 145, maxWidth: compact ? 136 : 185,
+                border: "1px solid rgba(255,255,255,0.1)", borderLeft: `2px solid ${color}`,
+                backgroundColor: "rgba(10,10,12,0.94)", backdropFilter: "blur(6px)",
+                boxShadow: "0 6px 18px rgba(0,0,0,0.7)",
+              }}
+            >
+              <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5}>
+                <Stack direction="row" alignItems="center" spacing={0.35}>
+                  <Box sx={{ color, display: "flex" }}>{cat.icon}</Box>
+                  <Typography sx={{ fontSize: compact ? 7 : 8, fontWeight: 800, color, letterSpacing: "0.3px" }}>{entry.device}</Typography>
                 </Stack>
-
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontSize: 13,
-                    fontWeight: 700,
-                    lineHeight: 1.4,
-                    color: "#f5f5f5",
-                  }}
-                >
-                  {entry.message}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    display: "block",
-                    mt: 0.6,
-                    fontSize: 11,
-                    lineHeight: 1.65,
-                    color: "text.secondary",
-                  }}
-                >
-                  {entry.detail}
-                </Typography>
-
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  spacing={0.8}
-                  sx={{
-                    mt: 1.1,
-                    pt: 0.8,
-                    borderTop: "1px dashed rgba(225,29,46,0.22)",
-                    flexWrap: "wrap",
-                    rowGap: 0.5,
-                  }}
-                >
-                  <CalendarTodayIcon
-                    sx={{ fontSize: 13, color: "primary.light" }}
-                  />
-                  <Typography
-                    variant="caption"
-                    sx={{ fontSize: 10, color: "text.secondary" }}
-                  >
-                    {entry.fullTime || entry.date}
-                  </Typography>
-                  <Box sx={{ flexGrow: 1 }} />
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontSize: 9.5,
-                      fontWeight: 800,
-                      letterSpacing: "0.4px",
-                      color: "primary.light",
-                    }}
-                  >
-                    {entry.device}
-                  </Typography>
-                  {entry.reading && (
-                    <Chip
-                      label={entry.reading}
-                      size="small"
-                      sx={{
-                        height: 18,
-                        fontSize: 9.5,
-                        fontWeight: 800,
-                        color: level.color,
-                        border: `1px solid ${level.color}66`,
-                        backgroundColor: `${level.color}14`,
-                        "& .MuiChip-label": { px: 0.7 },
-                      }}
-                    />
-                  )}
-                </Stack>
-              </Box>
-            ) : (
-              <Box
-                key={entry.id || idx}
-                sx={{
-                  display: "flex",
-                  gap: 0.9,
-                  py: 0.7,
-                  borderBottom:
-                    idx !== entries.length - 1
-                      ? "1px solid rgba(255,255,255,0.05)"
-                      : "none",
-                }}
-              >
-                <Box
-                  sx={{
-                    width: 22,
-                    height: 22,
-                    flexShrink: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: level.color,
-                    border: `1px solid ${level.color}66`,
-                    background: `${level.color}1a`,
-                    mt: 0.2,
-                  }}
-                >
-                  {cat.icon}
-                </Box>
-
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      display: "block",
-                      fontSize: 10.5,
-                      fontWeight: 600,
-                      lineHeight: 1.35,
-                      color: "#ededed",
-                    }}
-                  >
-                    {entry.message}
-                  </Typography>
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    spacing={0.6}
-                    sx={{ mt: 0.2 }}
-                  >
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        fontSize: metaSize,
-                        fontWeight: 800,
-                        letterSpacing: "0.5px",
-                        color: level.color,
-                      }}
-                    >
-                      {level.label}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{ fontSize: metaSize, color: "text.secondary" }}
-                    >
-                      {room?.name || entry.device}
-                    </Typography>
-                    <Box sx={{ flexGrow: 1 }} />
-                    <Typography
-                      variant="caption"
-                      className="data-readout"
-                      sx={{ fontSize: metaSize, color: "text.disabled" }}
-                    >
-                      {entry.time}
-                    </Typography>
-                  </Stack>
-                </Box>
-              </Box>
-            );
-          })}
+                {entry.reading && <Typography sx={{ fontSize: compact ? 7 : 8, fontWeight: 900, color: "#fff" }}>{entry.reading}</Typography>}
+              </Stack>
+              <Typography noWrap sx={{ fontSize: compact ? 8 : 9.5, fontWeight: 700, color: "#f5f5f5", mt: 0.15 }}>{entry.message}</Typography>
+              <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.25, pt: 0.2, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+                <Typography sx={{ fontSize: compact ? 6.5 : 7.2, color: "text.secondary" }}>{room?.name || "Outdoor"}</Typography>
+                <Typography sx={{ fontSize: compact ? 6.5 : 7.2, fontWeight: 700, color }}>{entry.time}</Typography>
+              </Stack>
+            </Box>
+          )}
+          <Box
+            onClick={(e) => { e.stopPropagation(); onSelectBeacon(entry.id); }}
+            sx={{
+              width: compact ? 13 : 17, height: compact ? 13 : 17, borderRadius: "50%", cursor: "pointer",
+              backgroundColor: isSelected ? color : "rgba(10,10,12,0.9)", border: `1.5px solid ${color}`,
+              boxShadow: isSelected ? `0 0 12px ${withAlpha(color, 0.9)}` : `0 0 6px ${withAlpha(color, 0.45)}`,
+              display: "flex", alignItems: "center", justifyContent: "center", transition: "all 160ms ease",
+              "&:hover": { transform: "scale(1.15)" },
+            }}
+          >
+            <Box sx={{ width: compact ? 4 : 5, height: compact ? 4 : 5, borderRadius: "50%", backgroundColor: isSelected ? "#0a0a0a" : color }} />
+          </Box>
         </Box>
-      )}
-    </Box>
+      </Html>
+    </group>
   );
 }
 
-export default function AlertLogPanel({ logs }) {
-  const [expanded, setExpanded] = useState(false);
 
-  const usingDemo = !Array.isArray(logs) || logs.length === 0;
-  const entries = useMemo(
-    () => (usingDemo ? buildDemoLogs(undefined) : logs),
-    [usingDemo, logs]
+function AlertLocationScene({ entries, activeEntry, popoverId, onSelectBeacon, onClearPopover, isDay, compact = false, leds, sensorData }) {
+  const cameraPos = compact ? [46, 38, 46] : [42, 36, 42];
+  const cameraFov = compact ? 16 : 15;
+  const visibleMarkers = useMemo(() => {
+    const map = new Map();
+    entries.forEach((e) => { const key = e.customPos ? e.id : e.roomId || e.id; if (!map.has(key)) map.set(key, e); });
+    if (activeEntry && !Array.from(map.values()).some((m) => m.id === activeEntry.id)) map.set(activeEntry.id, activeEntry);
+    return Array.from(map.values());
+  }, [entries, activeEntry]);
+
+  return (
+    <Canvas dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: "low-power", alpha: true }} camera={{ position: cameraPos, fov: cameraFov, near: 0.5, far: 220 }} onPointerMissed={() => onClearPopover?.()} style={{ background: "transparent" }}>
+      <ambientLight intensity={isDay ? 0.85 : 0.68} />
+      <directionalLight position={[-12, 20, 14]} intensity={isDay ? 0.95 : 0.62} />
+      <Suspense fallback={null}>
+        <HouseOverview selectedId={activeEntry?.roomId} onRoomSelect={() => {}} onSelect={() => {}} leds={leds || {}} sensorData={sensorData || {}} isDay={isDay} showPins={false} />
+        {visibleMarkers.map((item) => (
+          <MinimalAlarmBeacon key={item.id} entry={item} isSelected={activeEntry?.id === item.id} showPopover={popoverId === item.id} onSelectBeacon={onSelectBeacon} compact={compact} />
+        ))}
+      </Suspense>
+      <OrbitControls makeDefault enablePan={false} enableZoom={false} enableRotate={!compact} minDistance={30} maxDistance={90} maxPolarAngle={Math.PI / 2.25} target={[0, -0.25, 0]} />
+    </Canvas>
   );
+}
 
+function AlertList({ entries, activeId, onSelect, compact = false }) {
+  const shown = compact ? entries.slice(0, 3) : entries;
+  return (
+    <Stack spacing={compact ? 0.35 : 0.55} sx={{ minHeight: 0, overflowY: "auto", pr: 0.2 }}>
+      {shown.map((entry) => {
+        const cat = CATEGORIES[entry.category] || CATEGORIES.system;
+        const room = ROOMS.find((r) => r.id === entry.roomId);
+        const active = entry.id === activeId;
+        return (
+          <Box key={entry.id} onClick={() => onSelect(entry.id)} sx={{ cursor: "pointer", px: compact ? 0.6 : 0.85, py: compact ? 0.35 : 0.55, borderLeft: `2px solid ${active ? ACCENT : withAlpha(ACCENT, 0.25)}`, backgroundColor: active ? withAlpha(ACCENT, 0.1) : "rgba(255,255,255,0.015)", "&:hover": { backgroundColor: withAlpha(ACCENT, 0.07) } }}>
+            <Stack direction="row" alignItems="center" spacing={0.5}>
+              <Box sx={{ color: ACCENT, display: "flex", flexShrink: 0 }}>{cat.icon}</Box>
+              <Typography noWrap sx={{ fontSize: compact ? 8.5 : 10, fontWeight: active ? 700 : 600, color: active ? "#fff" : "#d4d4d8", flexGrow: 1 }}>{entry.message}</Typography>
+              <Typography className="data-readout" sx={{ fontSize: 7.5, fontWeight: 800, color: ACCENT }}>{entry.time}</Typography>
+            </Stack>
+            <Typography noWrap sx={{ mt: 0.15, pl: 2, fontSize: 7.2, color: "text.secondary" }}>{entry.device} • {room?.name || "Outdoor"}</Typography>
+          </Box>
+        );
+      })}
+    </Stack>
+  );
+}
+
+function DeviceEventBars({ devices, total }) {
+  const max = devices[0]?.total || 1;
+  return (
+    <Stack spacing={0.6}>
+      {devices.slice(0, 6).map((d, i) => {
+        const pct = Math.max(8, (d.total / max) * 100);
+        const share = total ? Math.round((d.total / total) * 100) : 0;
+        return (
+          <Box key={d.device}>
+            <Stack direction="row" alignItems="center" spacing={0.8} sx={{ mb: 0.25 }}>
+              <Typography noWrap sx={{ fontSize: 9.5, fontWeight: 600, color: "#e4e4e7", flexGrow: 1 }}>{d.device}</Typography>
+              <Typography className="data-readout" sx={{ fontSize: 9, color: "#a1a1aa" }}>{d.total}</Typography>
+              <Typography className="data-readout" sx={{ fontSize: 8.5, color: withAlpha(ACCENT, 0.95), minWidth: 30, textAlign: "right" }}>{share}%</Typography>
+            </Stack>
+            <Box sx={{ height: 5, backgroundColor: "rgba(255,255,255,0.05)", overflow: "hidden", position: "relative" }}>
+              <Box sx={{ position: "absolute", inset: 0, background: `linear-gradient(90deg, transparent, ${withAlpha(ACCENT, 0.12)}, transparent)`, backgroundSize: "200% 100%", animation: "barSweep 2.8s linear infinite", "@keyframes barSweep": { "0%": { backgroundPosition: "200% 0" }, "100%": { backgroundPosition: "-200% 0" } } }} />
+              <Box sx={{ height: "100%", width: `${pct}%`, background: `linear-gradient(90deg, ${withAlpha(ACCENT, 0.45)}, ${ACCENT})`, boxShadow: `0 0 12px ${withAlpha(ACCENT, 0.35)}`, transformOrigin: "left center", animation: "alertBarGrow 700ms cubic-bezier(.2,.8,.2,1) both", animationDelay: `${i * 70}ms`, "@keyframes alertBarGrow": { from: { transform: "scaleX(0)", opacity: 0.35 }, to: { transform: "scaleX(1)", opacity: 1 } } }} />
+            </Box>
+          </Box>
+        );
+      })}
+    </Stack>
+  );
+}
+
+export default function AlertLogPanel({ logs, sensorData, leds, isDay = true }) {
+  const { t } = useSettings();
+  const [expanded, setExpanded] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [popoverId, setPopoverId] = useState(null);
+  const entries = useMemo(() => (Array.isArray(logs) && logs.length ? logs : buildDemoLogs(sensorData)), [logs, sensorData]);
+  const summary = useMemo(() => buildAlertSummary(entries), [entries]);
+  const active = useMemo(() => getActiveAlert(entries, selectedId), [entries, selectedId]);
+  const activeEnv = useMemo(() => getRoomEnvironment(active?.roomId || "kitchen", sensorData), [active?.roomId, sensorData]);
   const alerts = entries.filter((e) => e.level === "alert").length;
+  const warns = entries.filter((e) => e.level === "warn").length;
 
-  useEffect(() => {
-    if (!expanded) return undefined;
-    const onKey = (e) => {
-      if (e.key === "Escape") setExpanded(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [expanded]);
+  useEffect(() => { if (active && selectedId !== active.id) setSelectedId(active.id); }, [active, selectedId]);
+  useEffect(() => { if (!expanded) return undefined; const onKey = (e) => { if (e.key === "Escape") setExpanded(false); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [expanded]);
+
+  const handleSelectBeacon = (id) => { setSelectedId(id); setPopoverId((p) => (p === id ? null : id)); };
+  const handleSelectListItem = (id) => { setSelectedId(id); setPopoverId(id); };
 
   return (
     <>
-      <Paper
-        className="hud-frame hud-sweep header-entry"
-        elevation={0}
-        sx={{
-          flex: "0 0 auto",
-          height: 248,
-          display: "flex",
-          flexDirection: "column",
-          borderRadius: 0,
-          overflow: "hidden",
-        }}
-      >
+      <Paper className="hud-frame hud-sweep header-entry" elevation={0} sx={{ flex: "0 0 auto", height: 218, display: "flex", flexDirection: "column", borderRadius: 0, overflow: "hidden" }}>
         <div className="sweep-line" />
-
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={0.75}
-          sx={{ p: 1.5, pb: 1, flexShrink: 0 }}
-        >
-          <NotificationsActiveIcon
-            sx={{ fontSize: 16, color: "primary.main" }}
-          />
-          <Typography
-            variant="caption"
-            className="hud-title"
-            noWrap
-            sx={{ fontSize: 11, flexGrow: 1 }}
-          >
-            Alert Log
-          </Typography>
-          {usingDemo ? (
-            <Tooltip title="ใช้ข้อมูลตัวอย่าง — รอเชื่อม MQTT / Supabase">
-              <Chip
-                label="DEMO"
-                size="small"
-                sx={{
-                  height: 16,
-                  fontSize: 8.5,
-                  fontWeight: 800,
-                  letterSpacing: "0.5px",
-                  color: "#a3a3a3",
-                  backgroundColor: "rgba(255,255,255,0.08)",
-                  "& .MuiChip-label": { px: 0.6 },
-                }}
-              />
-            </Tooltip>
-          ) : null}
-          {alerts > 0 && (
-            <Chip
-              icon={<WarningAmberIcon sx={{ fontSize: 13, color: "#0a0a0a" }} />}
-              label={alerts}
-              size="small"
-              sx={{
-                height: 18,
-                fontSize: 10,
-                fontWeight: 800,
-                color: "#0a0a0a",
-                backgroundColor: LEVELS.alert.color,
-                "& .MuiChip-label": { px: 0.6 },
-              }}
-            />
-          )}
-          <Tooltip title="ขยายเต็มจอ">
-            <IconButton
-              size="small"
-              onClick={() => setExpanded(true)}
-              sx={{
-                color: "primary.light",
-                border: "1px solid rgba(225, 29, 46, 0.5)",
-                backgroundColor: "rgba(225, 29, 46, 0.12)",
-                "&:hover": {
-                  backgroundColor: "rgba(225, 29, 46, 0.28)",
-                  boxShadow: "0 0 14px rgba(225, 29, 46, 0.5)",
-                },
-              }}
-            >
-              <OpenInFullIcon sx={{ fontSize: 15 }} />
-            </IconButton>
-          </Tooltip>
+        <Stack direction="row" alignItems="center" spacing={0.75} sx={{ px: 1.15, py: 0.65, flexShrink: 0 }}>
+          <NotificationsActiveIcon sx={{ fontSize: 14, color: "primary.main" }} />
+          <Typography variant="caption" className="hud-title" noWrap sx={{ fontSize: 10, flexGrow: 1 }}>{t("alertRadar")}</Typography>
+          <Typography className="data-readout" sx={{ fontSize: 8.5, fontWeight: 700, color: "text.secondary" }}>{summary.total} {t("logs")}</Typography>
+          {alerts > 0 && <Chip label={`${alerts} ${t("alert")}`} size="small" sx={{ height: 16, fontSize: 8, fontWeight: 900, color: "#fff", backgroundColor: ACCENT, "& .MuiChip-label": { px: 0.55 } }} />}
+          <Tooltip title={t("expand")}><IconButton size="small" onClick={() => setExpanded(true)} sx={{ p: 0.3, color: "primary.light", border: "1px solid rgba(var(--accent-rgb), 0.4)" }}><OpenInFullIcon sx={{ fontSize: 12 }} /></IconButton></Tooltip>
         </Stack>
-
-        <Divider sx={{ borderColor: "rgba(225,29,46,0.2)" }} />
-
-        <AlertEntries entries={entries} />
+        <Divider sx={{ borderColor: "rgba(255,255,255,0.07)" }} />
+        <Box sx={{ px: 1, py: 0.65, display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,0.95fr)", gap: 0.75, minHeight: 0, flexGrow: 1 }}>
+          <Box sx={{ minHeight: 0, position: "relative", overflow: "hidden", background: "transparent" }}>
+            <Box sx={{ position: "absolute", inset: 0 }}>
+              <AlertLocationScene entries={entries} activeEntry={active} popoverId={popoverId} onSelectBeacon={handleSelectBeacon} onClearPopover={() => setPopoverId(null)} isDay={isDay} compact leds={leds} sensorData={sensorData} />
+            </Box>
+          </Box>
+          <Box sx={{ minHeight: 0, display: "flex", flexDirection: "column", gap: 0.45 }}>
+            <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+              {[{ label: t("total"), value: summary.total, tone: "#f5f5f5" }, { label: t("alert"), value: alerts, tone: ACCENT }, { label: t("warn"), value: warns, tone: withAlpha(ACCENT, 0.82) }].map((stat) => (
+                <Box key={stat.label} sx={{ flex: 1, px: 0.55, py: 0.35, border: "1px solid rgba(255,255,255,0.07)", background: `linear-gradient(180deg, ${withAlpha(ACCENT, 0.08)}, rgba(255,255,255,0.01))`, position: "relative", overflow: "hidden" }}>
+                  <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${withAlpha(ACCENT, 0.75)}, transparent)`, animation: "pulseLine 2.2s ease-in-out infinite", "@keyframes pulseLine": { "0%,100%": { opacity: 0.25 }, "50%": { opacity: 1 } } }} />
+                  <Typography sx={{ fontSize: 6.5, fontWeight: 800, color: "text.disabled", letterSpacing: "0.5px" }}>{stat.label}</Typography>
+                  <Typography className="data-readout" sx={{ fontSize: 13, fontWeight: 900, lineHeight: 1.1, color: stat.tone, textShadow: stat.label !== "TOTAL" ? `0 0 12px ${withAlpha(ACCENT, 0.35)}` : "none" }}>{stat.value}</Typography>
+                </Box>
+              ))}
+            </Stack>
+            <Box sx={{ px: 0.65, py: 0.35, borderLeft: `2px solid ${withAlpha(ACCENT, 0.55)}`, backgroundColor: "rgba(255,255,255,0.015)", flexShrink: 0 }}>
+              <Typography noWrap sx={{ fontSize: 7, color: "text.disabled" }}>{ROOMS.find((r) => r.id === active?.roomId)?.name?.toUpperCase() || "ZONE"} • {active?.device}</Typography>
+              <Stack direction="row" spacing={1} alignItems="baseline" sx={{ mt: 0.1 }}>
+                <Typography className="data-readout" sx={{ fontSize: 9.5, fontWeight: 800, color: "#d4d4d8" }}>{activeEnv.hasData ? `${activeEnv.temp.toFixed(1)}°C` : "No data"}</Typography>
+                <Typography className="data-readout" sx={{ fontSize: 9.5, fontWeight: 800, color: "#d4d4d8" }}>{activeEnv.hasData ? `${activeEnv.hum.toFixed(0)}%` : "No data"}</Typography>
+                <Typography noWrap sx={{ fontSize: 7.5, color: "text.secondary", flexGrow: 1 }}>{active?.message}</Typography>
+              </Stack>
+            </Box>
+            <AlertList entries={entries} activeId={active?.id} onSelect={handleSelectListItem} compact />
+          </Box>
+        </Box>
       </Paper>
 
-      {expanded &&
-        createPortal(
-          <Box
-            onClick={() => setExpanded(false)}
-            sx={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 2000,
-              backgroundColor: "rgba(4, 2, 3, 0.82)",
-              backdropFilter: "blur(10px)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              p: { xs: 1.5, md: 3 },
-              animation: "fade-in-up 0.25s ease-out",
-            }}
-          >
-            <Paper
-              onClick={(e) => e.stopPropagation()}
-              className="hud-frame hud-sweep"
-              elevation={0}
-              sx={{
-                width: "min(1080px, 96vw)",
-                height: "min(720px, 92vh)",
-                borderRadius: 0,
-                display: "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-                boxShadow:
-                  "0 24px 70px rgba(0,0,0,0.8), 0 0 34px rgba(225,29,46,0.22)",
-              }}
-            >
-              <div className="sweep-line" />
-
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                sx={{
-                  px: 2,
-                  py: 1.25,
-                  borderBottom: "1px solid rgba(225, 29, 46, 0.25)",
-                  flexShrink: 0,
-                }}
-              >
-                <NotificationsActiveIcon
-                  sx={{ fontSize: 20, color: "primary.main" }}
-                />
-                <Typography
-                  variant="subtitle1"
-                  fontWeight={800}
-                  letterSpacing="1.5px"
-                  className="text-glow-soft"
-                >
-                  ALERT LOG
-                </Typography>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: { xs: "none", sm: "block" } }}
-                >
-                  การแจ้งเตือนทั้งหมด • {entries.length} รายการ
-                  {entries[0]?.date ? ` • อัปเดต ${entries[0].date}` : ""}
-                </Typography>
-                <Box sx={{ flexGrow: 1 }} />
-                {alerts > 0 && (
-                  <Chip
-                    icon={
-                      <WarningAmberIcon sx={{ fontSize: 13, color: "#0a0a0a" }} />
-                    }
-                    label={`${alerts} ALERT`}
-                    size="small"
-                    sx={{
-                      height: 20,
-                      fontSize: 10,
-                      fontWeight: 800,
-                      color: "#0a0a0a",
-                      backgroundColor: LEVELS.alert.color,
-                      "& .MuiChip-label": { px: 0.75 },
-                    }}
-                  />
-                )}
-                <Tooltip title="ปิด (Esc)">
-                  <IconButton
-                    onClick={() => setExpanded(false)}
-                    sx={{
-                      color: "primary.light",
-                      border: "1px solid rgba(225, 29, 46, 0.5)",
-                      "&:hover": {
-                        backgroundColor: "rgba(225, 29, 46, 0.28)",
-                        boxShadow: "0 0 14px rgba(225, 29, 46, 0.5)",
-                      },
-                    }}
-                  >
-                    <CloseIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
-
-              <AlertEntries entries={entries} expanded />
-            </Paper>
-          </Box>,
-          document.body
-        )}
+      {expanded && createPortal(
+        <Box onClick={() => setExpanded(false)} sx={{ position: "fixed", inset: 0, zIndex: 2000, backgroundColor: "rgba(4,2,3,0.86)", backdropFilter: "blur(10px)", display: "flex", alignItems: "center", justifyContent: "center", p: { xs: 1.5, md: 3 } }}>
+          <Paper onClick={(e) => e.stopPropagation()} className="hud-frame hud-sweep" elevation={0} sx={{ width: "min(1200px, 96vw)", height: "min(760px, 92vh)", borderRadius: 0, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 24px 70px rgba(0,0,0,0.85)" }}>
+            <div className="sweep-line" />
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, py: 1.1, borderBottom: "1px solid rgba(255,255,255,0.08)", flexShrink: 0 }}>
+              <NotificationsActiveIcon sx={{ fontSize: 18, color: "primary.main" }} />
+              <Typography variant="subtitle2" fontWeight={800} letterSpacing="1.4px">{t("alertLocationMonitor")}</Typography>
+              <Box sx={{ flexGrow: 1 }} />
+              <Chip label={`${summary.total} ${t("events")}`} size="small" sx={{ height: 20, fontSize: 9, fontWeight: 800, color: "#d4d4d8", border: "1px solid rgba(255,255,255,0.12)", backgroundColor: "transparent" }} />
+              {alerts > 0 && <Chip icon={<WarningAmberIcon sx={{ fontSize: 12, color: "#fff" }} />} label={`${alerts} ${t("alert")}`} size="small" sx={{ height: 20, fontSize: 9, fontWeight: 900, color: "#fff", backgroundColor: ACCENT }} />}
+              <Tooltip title={t("closeEsc")}><IconButton size="small" onClick={() => setExpanded(false)} sx={{ color: "text.secondary", border: "1px solid rgba(255,255,255,0.16)" }}><CloseIcon fontSize="small" /></IconButton></Tooltip>
+            </Stack>
+            <Box sx={{ flexGrow: 1, minHeight: 0, display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0,1.5fr) minmax(340px,0.9fr)" } }}>
+              <Box sx={{ minHeight: { xs: 320, md: 0 }, p: 1.5, borderRight: { md: "1px solid rgba(255,255,255,0.08)" }, borderBottom: { xs: "1px solid rgba(255,255,255,0.08)", md: "none" }, position: "relative" }}>
+                <Box sx={{ height: "100%", minHeight: 300, position: "relative", background: "transparent" }}>
+                  <AlertLocationScene entries={entries} activeEntry={active} popoverId={popoverId} onSelectBeacon={handleSelectBeacon} onClearPopover={() => setPopoverId(null)} isDay={isDay} leds={leds} sensorData={sensorData} />
+                  <Box sx={{ position: "absolute", left: 10, bottom: 10, px: 1, py: 0.55, borderLeft: `2px solid ${ACCENT}`, backgroundColor: "rgba(10,10,12,0.86)", backdropFilter: "blur(6px)" }}>
+                    <Stack direction="row" spacing={0.6} alignItems="center">
+                      <MyLocationIcon sx={{ fontSize: 12, color: ACCENT }} />
+                      <Typography sx={{ fontSize: 11, fontWeight: 700, color: "#f5f5f5" }}>{active?.device}</Typography>
+                      <Typography sx={{ fontSize: 9, color: "text.secondary" }}>• {ROOMS.find((r) => r.id === active?.roomId)?.name || "Outdoor"}</Typography>
+                    </Stack>
+                    <Typography sx={{ fontSize: 8.5, color: "text.disabled", mt: 0.2 }}>{active?.fullTime || active?.time}</Typography>
+                  </Box>
+                </Box>
+              </Box>
+              <Box sx={{ minHeight: 0, p: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
+                <Stack direction="row" spacing={0.75}>
+                  {[{ key: "totalEvents", label: t("totalEvents"), value: summary.total }, { key: "alerts", label: t("alerts"), value: alerts }, { key: "warnings", label: t("warnings"), value: warns }].map((stat) => (
+                    <Box key={stat.key} sx={{ flex: 1, p: 0.9, border: "1px solid rgba(255,255,255,0.08)", background: `linear-gradient(180deg, ${withAlpha(ACCENT, 0.1)}, rgba(255,255,255,0.015))`, position: "relative", overflow: "hidden" }}>
+                      <Box sx={{ position: "absolute", inset: 0, background: `radial-gradient(circle at top right, ${withAlpha(ACCENT, 0.18)}, transparent 55%)`, pointerEvents: "none" }} />
+                      <Typography sx={{ fontSize: 8, fontWeight: 800, color: "text.disabled", letterSpacing: "0.7px" }}>{stat.label}</Typography>
+                      <Typography className="data-readout" sx={{ mt: 0.2, fontSize: 24, fontWeight: 900, lineHeight: 1, color: stat.key === "totalEvents" ? "#f5f5f5" : ACCENT, textShadow: `0 0 18px ${withAlpha(ACCENT, 0.28)}` }}>{stat.value}</Typography>
+                    </Box>
+                  ))}
+                </Stack>
+                <Box sx={{ p: 0.9, borderLeft: `2px solid ${ACCENT}`, backgroundColor: "rgba(255,255,255,0.02)" }}>
+                  <Typography sx={{ fontSize: 11, fontWeight: 700, color: "#f5f5f5" }} noWrap>{active?.message}</Typography>
+                  <Typography sx={{ mt: 0.35, fontSize: 10, color: "text.secondary", lineHeight: 1.5 }}>{active?.detail}</Typography>
+                </Box>
+                <Box sx={{ p: 0.9, border: "1px solid rgba(255,255,255,0.07)", backgroundColor: "rgba(255,255,255,0.015)" }}>
+                  <Typography sx={{ fontSize: 8.5, fontWeight: 800, color: "text.secondary", letterSpacing: "0.6px", mb: 0.7 }}>{t("deviceEventTotals")}</Typography>
+                  <DeviceEventBars devices={summary.devices} total={summary.total} />
+                </Box>
+                <Typography sx={{ fontSize: 8.5, fontWeight: 800, color: "text.secondary", letterSpacing: "0.6px" }}>EVENT LOG ({entries.length})</Typography>
+                <Box sx={{ minHeight: 0, flexGrow: 1 }}><AlertList entries={entries} activeId={active?.id} onSelect={handleSelectListItem} /></Box>
+              </Box>
+            </Box>
+          </Paper>
+        </Box>,
+        document.body
+      )}
     </>
   );
 }

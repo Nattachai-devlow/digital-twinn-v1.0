@@ -23,10 +23,12 @@ import EnergyMiniCard from "../energy/EnergyMiniCard";
 import { ROOM_ICONS } from "./roomIcons";
 import { MONITORED_ROOMS, ROOM_TYPES, CCTV_CAMERAS } from "./floorPlanData";
 import { pushAudit } from "../../hooks/auditLog";
+import { useSettings } from "../../context/SettingsContext";
 
 export { ROOM_ICONS };
 
 function RoomLegend({ selectedId, onSelect }) {
+  const { t } = useSettings();
   return (
     <Paper
       className="hud-frame hud-sweep header-entry"
@@ -54,7 +56,7 @@ function RoomLegend({ selectedId, onSelect }) {
           letterSpacing: "1.5px",
         }}
       >
-        <MapIcon sx={{ fontSize: 16, color: "primary.main" }} /> ROOM ZONES
+        <MapIcon sx={{ fontSize: 16, color: "primary.main" }} /> {t("roomZones")}
       </Typography>
       <Stack spacing={0.5}>
         {MONITORED_ROOMS.map((room) => {
@@ -71,14 +73,14 @@ function RoomLegend({ selectedId, onSelect }) {
                 px: 1,
                 py: 0.5,
                 cursor: "pointer",
-                backgroundColor: active ? "rgba(225, 29, 46, 0.18)" : "transparent",
+                backgroundColor: active ? "rgba(var(--accent-rgb), 0.16)" : "rgba(255,255,255,0.02)",
                 border: "1px solid",
-                borderColor: active ? "primary.main" : "rgba(225, 29, 46, 0.2)",
-                boxShadow: active ? "0 0 12px rgba(225, 29, 46, 0.3)" : "none",
+                borderColor: active ? "primary.main" : "rgba(255,255,255,0.08)",
+                boxShadow: active ? "0 0 12px rgba(var(--accent-rgb), 0.22)" : "none",
                 transition: "all 0.2s ease",
                 "&:hover": {
-                  backgroundColor: "rgba(225, 29, 46, 0.12)",
-                  borderColor: "rgba(225, 29, 46, 0.5)",
+                  backgroundColor: "rgba(var(--accent-rgb), 0.1)",
+                  borderColor: "rgba(var(--accent-rgb), 0.4)",
                 },
               }}
             >
@@ -89,9 +91,9 @@ function RoomLegend({ selectedId, onSelect }) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: active ? "primary.main" : "rgba(225, 29, 46, 0.25)",
+                  backgroundColor: active ? "primary.main" : "rgba(var(--accent-rgb), 0.25)",
                   boxShadow: active
-                    ? "0 0 10px rgba(225, 29, 46, 0.5)"
+                    ? "0 0 10px rgba(var(--accent-rgb), 0.45)"
                     : "none",
                   flexShrink: 0,
                   transition: "all 0.2s ease",
@@ -121,7 +123,7 @@ function RoomLegend({ selectedId, onSelect }) {
         alignItems="center"
         gap={0.5}
       >
-        <TouchAppIcon sx={{ fontSize: 14 }} /> ลากเพื่อหมุน • คลิกห้องเพื่อไฮไลต์
+        <TouchAppIcon sx={{ fontSize: 14 }} /> {t("dragRotateClick")}
       </Typography>
       </Box>
     </Paper>
@@ -295,7 +297,7 @@ export default function OverviewCanvas({
       >
         <RoomLegend selectedId={selectedId} onSelect={handleSelect} />
         <OutdoorPmCard pmHistory={pmHistory} connected={connected} />
-        <AlertLogPanel logs={alertLogs} />
+        <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} />
       </Box>
 
       <Box

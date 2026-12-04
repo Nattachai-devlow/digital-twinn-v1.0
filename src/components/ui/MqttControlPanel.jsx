@@ -21,6 +21,7 @@ import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import CloseIcon from "@mui/icons-material/Close";
+import { MQTT_TOPIC_LIST } from "../../config/mqttConfig";
 
 import ConnectionStatusCard from "../connectionStatusCard";
 
@@ -182,6 +183,21 @@ export default function MqttControlPanel({
           {isConnected && (
             <>
               <Divider sx={{ my: 0.5 }} />
+              <Box sx={{ mb: 1.5 }}>
+                <Typography variant="body2" fontWeight="bold" color="primary" sx={{ mb: 0.75 }}>MQTT Topics (.env)</Typography>
+                <Box sx={{ maxHeight: 150, overflowY: "auto", border: "1px solid rgba(255,255,255,0.08)", p: 1 }}>
+                  <Stack spacing={0.4}>
+                    {MQTT_TOPIC_LIST.map((item) => (
+                      <Box key={item.key} sx={{ display: "grid", gridTemplateColumns: "52px 110px 1fr", gap: 0.75, alignItems: "baseline" }}>
+                        <Typography variant="caption" sx={{ color: "primary.light", fontSize: 9 }}>{item.dir.toUpperCase()}</Typography>
+                        <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 10 }}>{item.label}</Typography>
+                        <Typography variant="caption" sx={{ fontFamily: "monospace", fontSize: 10, wordBreak: "break-all" }}>{item.topic}</Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+                </Box>
+              </Box>
+
               <Box
                 display="flex"
                 justifyContent="space-between"
@@ -197,7 +213,7 @@ export default function MqttControlPanel({
                   alignItems="center"
                   gap={0.5}
                 >
-                  <NetworkCheckIcon fontSize="small" /> Wokwi Network Info
+                  <NetworkCheckIcon fontSize="small" /> Network Info (ESP32)
                 </Typography>
                 <IconButton size="small">
                   {showNetworkInfo ? <ExpandLessIcon /> : <ExpandMoreIcon />}

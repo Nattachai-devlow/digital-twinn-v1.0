@@ -1,5 +1,45 @@
 // src/hooks/useMqtt.js
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { MQTT_TOPICS, SENSOR_STALE_MS } from "../config/mqttConfig";
+
+const NO_DATA_MS = SENSOR_STALE_MS;
+
+// Detect whether a room sensor still has recent telemetry.
+// Returns the room data with `hasData` flag (temp/humidity become "N/A" when stale).
+function detectRoomData(data, now = Date.now()) {
+  const hasData =
+    data.lastUpdate !== null &&
+    data.lastUpdate !== undefined &&
+    now - data.lastUpdate <= NO_DATA_MS;
+  return {
+    ...data,
+    temp: hasData ? data.temp : "N/A",
+    humidity: hasData ? data.humidity : "N/A",
+    hasData,
+  };
+}
+
+function makeEmptyRoomClimate() {
+  return { temp: "N/A", humidity: "N/A", lastUpdate: null };
+}
+
+function makeEmptyRoomHistories() {
+  return {
+    master: { temp: [], hum: [] },
+    bath: { temp: [], hum: [] },
+    kitchen: { temp: [], hum: [] },
+    living: { temp: [], hum: [] },
+  };
+}
+
+function makeEmptyRooms() {
+  return {
+    master: makeEmptyRoomClimate(),
+    bath: makeEmptyRoomClimate(),
+    kitchen: makeEmptyRoomClimate(),
+    living: makeEmptyRoomClimate(),
+  };
+}
 
 export function useMqtt() {
   const [hasWokwiResponded, setHasWokwiResponded] = useState(false);
@@ -27,6 +67,10 @@ export function useMqtt() {
     mq2: { ppm: "N/A", status: "N/A" },
     outdoorPm: { pm25: "N/A", pm10: "N/A" },
   });
+
+  const [roomClimate, setRoomClimate] = useState(makeEmptyRooms);
+  const [roomHistory, setRoomHistory] = useState(makeEmptyRoomHistories);
+  const [roomClimateTick, setRoomClimateTick] = useState(0);
 
   const [tempHistory, setTempHistory] = useState([]);
   const [humHistory, setHumHistory] = useState([]);
@@ -77,6 +121,8 @@ export function useMqtt() {
         mq2: { ppm: "N/A", status: "N/A" },
         outdoorPm: { pm25: "N/A", pm10: "N/A" },
       });
+      setRoomClimate(makeEmptyRooms());
+      setRoomHistory(makeEmptyRoomHistories());
       setTempHistory([]);
       setHumHistory([]);
       setGasHistory([]);
@@ -111,6 +157,8 @@ export function useMqtt() {
         mq2: { ppm: "N/A", status: "N/A" },
         outdoorPm: { pm25: "N/A", pm10: "N/A" },
       });
+      setRoomClimate(makeEmptyRooms());
+      setRoomHistory(makeEmptyRoomHistories());
     };
 
     client.onMessageArrived = (message) => {
@@ -129,10 +177,35 @@ export function useMqtt() {
           setHasWokwiResponded(true);
         }
 
+        const setRoomVal = (roomId, field, val) => {
+          setRoomClimate((prev) => ({
+            ...prev,
+            [roomId]: {
+              ...prev[roomId],
+              [field]: val,
+              lastUpdate: Date.now(),
+            },
+          }));
+          const histKey = field === "temp" ? "temp" : "hum";
+          setRoomHistory((prev) => {
+            const room = prev[roomId] || { temp: [], hum: [] };
+            return {
+              ...prev,
+              [roomId]: {
+                ...room,
+                [histKey]: [
+                  ...room[histKey].slice(-14),
+                  { time: timeStr, value: val },
+                ],
+              },
+            };
+          });
+        };
+
         if (rxTopic === "home/system/info") {
           const sysData = JSON.parse(payload);
           setSystemInfo(sysData);
-        } else if (rxTopic === "home/sensor/temp") {
+        } else if (rxTopic === MQTT_TOPICS.temp || rxTopic === "home/sensor/temp") {
           const val = parseFloat(payload);
           if (!isNaN(val)) {
             setSensorData((prev) => ({
@@ -144,7 +217,10 @@ export function useMqtt() {
               { time: timeStr, value: val },
             ]);
           }
-        } else if (rxTopic === "home/sensor/humidity") {
+        } else if (
+          rxTopic === MQTT_TOPICS.humidity ||
+          rxTopic === "home/sensor/humidity"
+        ) {
           const val = parseFloat(payload);
           if (!isNaN(val)) {
             setSensorData((prev) => ({
@@ -156,6 +232,30 @@ export function useMqtt() {
               { time: timeStr, value: val },
             ]);
           }
+        } else if (rxTopic === MQTT_TOPICS.tempMaster) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("master", "temp", val);
+        } else if (rxTopic === MQTT_TOPICS.humidMaster) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("master", "humidity", val);
+        } else if (rxTopic === MQTT_TOPICS.tempBath) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("bath", "temp", val);
+        } else if (rxTopic === MQTT_TOPICS.humidBath) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("bath", "humidity", val);
+        } else if (rxTopic === MQTT_TOPICS.tempKitchen) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("kitchen", "temp", val);
+        } else if (rxTopic === MQTT_TOPICS.humidKitchen) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("kitchen", "humidity", val);
+        } else if (rxTopic === MQTT_TOPICS.tempLiving) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("living", "temp", val);
+        } else if (rxTopic === MQTT_TOPICS.humidLiving) {
+          const val = parseFloat(payload);
+          if (!isNaN(val)) setRoomVal("living", "humidity", val);
         } else if (rxTopic === "home/sensor/pir") {
           const detected = payload === "1" || payload.toLowerCase() === "true";
           setSensorData((prev) => ({ ...prev, pir: { detected } }));
@@ -238,9 +338,10 @@ export function useMqtt() {
       onSuccess: () => {
         setIsConnected(true);
         setConnecting(false);
-        client.subscribe("home/system/#");
-        client.subscribe("home/sensor/#");
-        client.subscribe("home/actuator/status/#");
+        client.subscribe(MQTT_TOPICS.subSystem);
+        client.subscribe(MQTT_TOPICS.subSensor);
+        client.subscribe(MQTT_TOPICS.subActuatorStatus);
+        client.subscribe(MQTT_TOPICS.subRoom);
       },
       onFailure: (err) => {
         setIsConnected(false);
@@ -260,6 +361,37 @@ export function useMqtt() {
     mqttClientRef.current = client;
   }, [broker, isConnected, password, port, username]);
 
+  // Re-evaluate stale sensors periodically so the UI flips to "No data"
+  // when a DHT22 stops sending (no message within NO_DATA_MS).
+  useEffect(() => {
+    const id = setInterval(() => setRoomClimateTick((n) => n + 1), 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  const roomClimateWithFreshness = useMemo(() => {
+    const now = Date.now();
+    return Object.fromEntries(
+      Object.entries(roomClimate).map(([roomId, data]) => {
+        const history = roomHistory[roomId] || { temp: [], hum: [] };
+        return [
+          roomId,
+          {
+            ...detectRoomData(data, now),
+            tempHistory: history.temp,
+            humHistory: history.hum,
+          },
+        ];
+      })
+    );
+    // roomClimateTick forces recompute on interval even if roomClimate is stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomClimate, roomHistory, roomClimateTick]);
+
+  const sensorDataWithRooms = useMemo(
+    () => ({ ...sensorData, rooms: roomClimateWithFreshness }),
+    [sensorData, roomClimateWithFreshness]
+  );
+
   return {
     hasWokwiResponded,
     isConnected,
@@ -275,7 +407,8 @@ export function useMqtt() {
     showPassword,
     setShowPassword,
     leds,
-    sensorData,
+    sensorData: sensorDataWithRooms,
+    roomClimate: roomClimateWithFreshness,
     tempHistory,
     humHistory,
     gasHistory,

@@ -245,21 +245,38 @@ function ClimateBlock({
         spacing={0.5}
         sx={{ mt: 0.5 }}
       >
-        <Typography
-          className="data-readout"
-          sx={{
-            fontSize: 26,
-            fontWeight: 800,
-            lineHeight: 1,
-            color,
-            textShadow: `0 0 12px ${withAlpha(color, 0.5)}`,
-          }}
-        >
-          {value === null ? "--" : value.toFixed(decimals)}
-        </Typography>
-        <Typography variant="caption" sx={{ color: withAlpha(color, 0.9) }}>
-          {unit}
-        </Typography>
+        {value === null ? (
+          <Typography
+            className="data-readout"
+            sx={{
+              fontSize: 15,
+              fontWeight: 800,
+              lineHeight: 1.4,
+              color: "#a3a3a3",
+              letterSpacing: "0.5px",
+            }}
+          >
+            No data
+          </Typography>
+        ) : (
+          <>
+            <Typography
+              className="data-readout"
+              sx={{
+                fontSize: 26,
+                fontWeight: 800,
+                lineHeight: 1,
+                color,
+                textShadow: `0 0 12px ${withAlpha(color, 0.5)}`,
+              }}
+            >
+              {value.toFixed(decimals)}
+            </Typography>
+            <Typography variant="caption" sx={{ color: withAlpha(color, 0.9) }}>
+              {unit}
+            </Typography>
+          </>
+        )}
       </Stack>
 
       <Typography
@@ -323,8 +340,6 @@ function ClimateBlock({
 export default function RoomInfoGraphic({
   room,
   sensorData,
-  tempHistory = [],
-  humHistory = [],
   gasHistory = [],
   leds = {},
   isDay = true,
@@ -337,30 +352,20 @@ export default function RoomInfoGraphic({
 
   const seed = room.col * 7 + room.row * 3 + 1;
 
-  const liveTempRaw = toNum(sensorData?.dht22?.temp);
-  const liveHumRaw = toNum(sensorData?.dht22?.humidity);
-  const tempVal =
-    liveTempRaw === null ? null : +(liveTempRaw + climate.tempOffset).toFixed(1);
-  const humVal =
-    liveHumRaw === null ? null : +(liveHumRaw + climate.humOffset).toFixed(1);
+  const roomData = sensorData?.rooms?.[room.id];
+  const tempVal = roomData?.hasData ? toNum(roomData.temp) : null;
+  const humVal = roomData?.hasData ? toNum(roomData.humidity) : null;
   const gasVal = toNum(sensorData?.mq2?.ppm);
 
-  const tempSeries = useMemo(() => {
-    const s = offsetSeries(tempHistory, climate.tempOffset);
-    return s.length >= 2 ? s : synthSeries(climate.baseTemp, 0.6, seed);
-  }, [tempHistory, climate.tempOffset, climate.baseTemp, seed]);
-
-  const humSeries = useMemo(() => {
-    const s = offsetSeries(humHistory, climate.humOffset);
-    return s.length >= 2 ? s : synthSeries(climate.baseHum, 2.2, seed + 4);
-  }, [humHistory, climate.humOffset, climate.baseHum, seed]);
+  const tempSeries = roomData?.tempHistory || [];
+  const humSeries = roomData?.humHistory || [];
 
   const gasSeries = useMemo(() => {
     const s = offsetSeries(gasHistory, 0);
     return s.length >= 2 ? s : synthSeries(420, 90, seed + 9);
   }, [gasHistory, seed]);
 
-  const online = liveTempRaw !== null || liveHumRaw !== null;
+  const online = Boolean(roomData?.hasData);
   const showGas = room.type === "kitchen";
 
   return (

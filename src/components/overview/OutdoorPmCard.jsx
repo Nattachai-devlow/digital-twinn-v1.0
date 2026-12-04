@@ -38,12 +38,12 @@ import {
 
 // --- THEME PALETTE: MATTE BLACK & MATTE RED ---
 const MATTE_BG = "#0A0A0C";
-const MATTE_CARD = "#131214";
-const MATTE_PANEL = "#111012";
-const MATTE_BORDER = "#2A181A";
-const MATTE_RED = "#B91C1C";
-const MATTE_RED_DARK = "#7F1D1D";
-const MATTE_RED_TEXT = "#DC2626";
+const MATTE_CARD = "rgba(19,18,20,0.96)";
+const MATTE_PANEL = "rgba(17,16,18,0.92)";
+const MATTE_BORDER = "rgba(var(--accent-rgb), 0.22)";
+const MATTE_RED = "var(--accent)";
+const MATTE_RED_DARK = "var(--accent-dark)";
+const MATTE_RED_TEXT = "var(--accent-light)";
 
 // --- GRAPH SPECIFIC COLORS ---
 const PM25_COLOR = "#38BDF8"; // ฟ้าอ่อน
@@ -74,40 +74,40 @@ const TOOLTIP_STYLE = {
   borderRadius: 0,
   backgroundColor: "#0F0E10",
   color: "#F8FAFC",
-  border: `1px solid ${MATTE_RED}`,
+  border: "1px solid rgba(var(--accent-rgb), 0.55)",
 };
 
 const expandButtonSx = {
   color: "#E4E4E7",
-  border: `1px solid ${MATTE_RED_DARK}`,
-  backgroundColor: "#1C1113",
+  border: "1px solid rgba(var(--accent-rgb), 0.35)",
+  backgroundColor: "rgba(var(--accent-rgb), 0.12)",
   "&:hover": {
     color: "#FFFFFF",
-    backgroundColor: MATTE_RED,
-    borderColor: MATTE_RED,
+    backgroundColor: "var(--accent)",
+    borderColor: "var(--accent)",
   },
 };
 
-const MONO_FONT =
-  '"IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace';
+const UI_FONT = '"Chakra Petch", "Kanit", sans-serif';
+const MONO_FONT = '"IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace';
 
 const sectionTitleSx = {
-  fontFamily: MONO_FONT,
-  fontSize: 8.5,
-  fontWeight: 900,
-  letterSpacing: "1px",
-  color: "#D4D4D8",
+  fontFamily: UI_FONT,
+  fontSize: 9.5,
+  fontWeight: 800,
+  letterSpacing: "1.2px",
+  color: "#e4e4e7",
   textTransform: "uppercase",
 };
 
 const topicChipSx = {
   height: 16,
-  fontFamily: MONO_FONT,
-  fontSize: 7,
+  fontFamily: UI_FONT,
+  fontSize: 7.5,
   fontWeight: 800,
-  color: "#FCA5A5",
-  backgroundColor: "#241114",
-  border: `1px solid ${MATTE_RED_DARK}`,
+  color: "var(--accent-light)",
+  backgroundColor: "rgba(var(--accent-rgb), 0.12)",
+  border: "1px solid rgba(var(--accent-rgb), 0.35)",
   "& .MuiChip-label": { px: 0.6 },
 };
 
@@ -536,7 +536,7 @@ function TrendKpiCard({ label, value, unit = "µg/m³", status, delta, peak }) {
           left: 0,
           width: "36%",
           height: 2,
-          backgroundColor: MATTE_RED,
+          backgroundColor: "var(--accent)"
         }}
       />
       <Stack
@@ -1371,7 +1371,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
             left: 0,
             width: "38%",
             height: 2,
-            backgroundColor: MATTE_RED,
+            backgroundColor: "var(--accent)"
           }}
         />
 
@@ -1690,7 +1690,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
                   sx={{
                     width: 4,
                     height: 22,
-                    backgroundColor: MATTE_RED,
+                    backgroundColor: "var(--accent)"
                   }}
                 />
                 <AirIcon sx={{ fontSize: 20, color: MATTE_RED_TEXT }} />
@@ -1733,7 +1733,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
                   borderRadius: 0,
                   px: 1.2,
                   "&:hover": {
-                    backgroundColor: MATTE_RED_DARK,
+                    backgroundColor: "rgba(var(--accent-rgb), 0.2)"
                   },
                 }}
               >

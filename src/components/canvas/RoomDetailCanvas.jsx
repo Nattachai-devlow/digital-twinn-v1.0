@@ -198,7 +198,15 @@ export default function RoomDetailCanvas({
         <SensorLabel
           position={[w / 2 - 0.6, 2.2, -d / 4]}
           title="🌡️ DHT22 Sensor"
-          content={`Temp: ${sensorData.dht22.temp}°C | Hum: ${sensorData.dht22.humidity}%`}
+          content={
+            sensorData?.rooms?.[room.id]?.hasData
+              ? `Temp: ${Number(
+                  sensorData.rooms[room.id].temp,
+                ).toFixed(1)}°C | Hum: ${Number(
+                  sensorData.rooms[room.id].humidity,
+                ).toFixed(1)}%`
+              : "No data"
+          }
         />
         {room.type === "kitchen" && (
           <SensorLabel

@@ -7,12 +7,13 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import BoltIcon from "@mui/icons-material/Bolt";
+import ElectricMeterIcon from "@mui/icons-material/ElectricMeter";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 
 import EnergyDiagram from "../energy/EnergyDiagram";
 import { ENERGY_COLORS, formatNumber, getEnergySnapshot } from "../energy/energyData";
 import { pushAudit } from "../../hooks/auditLog";
+import { useSettings } from "../../context/SettingsContext";
 
 function MiniMetric({ label, value, color }) {
   return (
@@ -21,9 +22,10 @@ function MiniMetric({ label, value, color }) {
         minWidth: 0,
         px: 0.4,
         py: 0.15,
-        border: "1px solid rgba(225,29,46,0.18)",
+        border: "1px solid rgba(255,255,255,0.08)",
         borderLeft: `1px solid ${color}`,
-        backgroundColor: "rgba(11,11,13,0.85)",
+        backgroundColor: "rgba(255,255,255,0.03)",
+        backdropFilter: "blur(8px)",
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
@@ -44,6 +46,7 @@ function MiniMetric({ label, value, color }) {
 }
 
 export default function EnergyMiniCard({ onOpenEnergy }) {
+  const { t } = useSettings();
   const snapshot = useMemo(() => getEnergySnapshot(), []);
 
   const handleOpen = () => {
@@ -78,33 +81,33 @@ export default function EnergyMiniCard({ onOpenEnergy }) {
         }}
       >
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexShrink: 0 }}>
-          <BoltIcon sx={{ fontSize: 13, color: ENERGY_COLORS.ac }} />
+          <ElectricMeterIcon sx={{ fontSize: 13, color: "primary.main" }} />
           <Typography
             noWrap
             className="hud-title"
             sx={{ fontSize: 9.5, fontWeight: 800, letterSpacing: 1, flexGrow: 1 }}
           >
-            ENERGY FLOW
+            {t("energyFlow")}
           </Typography>
           <Typography
             noWrap
             variant="caption"
             sx={{ display: { xs: "none", md: "block" }, fontSize: 7.5, color: "text.secondary" }}
           >
-            PZEM · AC ONLY
+            PZEM · AC
           </Typography>
-          <Tooltip title="เปิดหน้า Energy แบบเต็ม">
+          <Tooltip title={t("openFullEnergy")}>
             <IconButton
               size="small"
               onClick={handleOpen}
               sx={{
                 p: 0.3,
                 color: "primary.light",
-                border: "1px solid rgba(225, 29, 46, 0.5)",
-                backgroundColor: "rgba(225, 29, 46, 0.12)",
+                border: "1px solid rgba(var(--accent-rgb), 0.5)",
+                backgroundColor: "rgba(var(--accent-rgb), 0.12)",
                 "&:hover": {
-                  backgroundColor: "rgba(225, 29, 46, 0.28)",
-                  boxShadow: "0 0 12px rgba(225, 29, 46, 0.5)",
+                  backgroundColor: "rgba(var(--accent-rgb), 0.24)",
+                  boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.35)",
                 },
               }}
             >
@@ -119,8 +122,8 @@ export default function EnergyMiniCard({ onOpenEnergy }) {
               width: "46%",
               minWidth: 0,
               minHeight: 62,
-              border: "1px solid rgba(225,29,46,0.18)",
-              backgroundColor: "#0b0b0d",
+              border: "1px solid rgba(255,255,255,0.08)",
+              backgroundColor: "rgba(0,0,0,0.18)",
               overflow: "hidden",
               pointerEvents: "none",
             }}
@@ -137,10 +140,10 @@ export default function EnergyMiniCard({ onOpenEnergy }) {
               gap: 0.35,
             }}
           >
-            <MiniMetric label="VOLTAGE" value={`${formatNumber(snapshot.pzem.voltage)} V`} color={ENERGY_COLORS.ac} />
-            <MiniMetric label="CURRENT" value={formatNumber(snapshot.pzem.current, 3)} color="#ff4d5a" />
-            <MiniMetric label="POWER" value={formatNumber(snapshot.pzem.power)} color={ENERGY_COLORS.dc} />
-            <MiniMetric label="ENERGY" value={formatNumber(snapshot.pzem.energy, 2)} color={ENERGY_COLORS.load} />
+            <MiniMetric label={t("voltage")} value={`${formatNumber(snapshot.pzem.voltage)} V`} color={ENERGY_COLORS.ac} />
+            <MiniMetric label={t("current")} value={formatNumber(snapshot.pzem.current, 3)} color="var(--accent-light, #ff4d5a)" />
+            <MiniMetric label={t("power")} value={formatNumber(snapshot.pzem.power)} color={ENERGY_COLORS.dc} />
+            <MiniMetric label={t("energyKwh")} value={formatNumber(snapshot.pzem.energy, 2)} color={ENERGY_COLORS.load} />
           </Box>
         </Stack>
       </Box>

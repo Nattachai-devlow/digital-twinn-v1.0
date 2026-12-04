@@ -21,7 +21,7 @@ import GridViewIcon from "@mui/icons-material/GridView";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import AirIcon from "@mui/icons-material/Air";
-import BoltIcon from "@mui/icons-material/Bolt";
+import ElectricMeterIcon from "@mui/icons-material/ElectricMeter";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -62,6 +62,7 @@ import {
   getEnergySnapshot,
 } from "../energy/energyData";
 import { pushAudit } from "../../hooks/auditLog";
+import { useSettings } from "../../context/SettingsContext";
 
 const TEMP_COLOR = "#ff4d5a";
 const HUM_COLOR = "#38bdf8";
@@ -157,7 +158,7 @@ function ClimatePointTooltip({ active, payload }) {
           className="data-readout"
           sx={{ fontSize: 10, fontWeight: 800 }}
         >
-          {d.temp == null ? "--" : Number(d.temp).toFixed(1)} °C
+          {d.temp == null ? "No data" : `${Number(d.temp).toFixed(1)} °C`}
         </Typography>
       </Stack>
       <Stack
@@ -173,7 +174,7 @@ function ClimatePointTooltip({ active, payload }) {
           className="data-readout"
           sx={{ fontSize: 10, fontWeight: 800 }}
         >
-          {d.hum == null ? "--" : Number(d.hum).toFixed(1)} %
+          {d.hum == null ? "No data" : `${Number(d.hum).toFixed(1)} %`}
         </Typography>
       </Stack>
     </Paper>
@@ -223,6 +224,7 @@ function EnergyMetric({ label, value, unit, color }) {
 }
 
 function EnergyPanel() {
+  const { t } = useSettings();
   const snapshot = useMemo(() => getEnergySnapshot(), []);
   const series = useMemo(() => buildEnergySeries(snapshot, 14), [snapshot]);
   const pzem = snapshot.pzem;
@@ -241,13 +243,13 @@ function EnergyPanel() {
     >
       <div className="sweep-line" />
       <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 1 }}>
-        <BoltIcon sx={{ fontSize: 16, color: ENERGY_COLORS.ac }} />
+        <ElectricMeterIcon sx={{ fontSize: 16, color: "primary.main" }} />
         <Typography
           variant="caption"
           className="hud-title"
           sx={{ fontSize: 11, flexGrow: 1 }}
         >
-          ENERGY FLOW · PZEM AC
+          {t("energyFlow")} · PZEM AC
         </Typography>
         <Chip
           label="LIVE"
@@ -480,14 +482,14 @@ function CompactTwinPanel({ room, rooms, onSelect, leds, sensorData, isDay }) {
           <Stack direction="row" spacing={0.75}>
             <Stat
               label="TEMP"
-              value={room.temp.toFixed(1)}
+              value={room.temp}
               unit="°C"
               color={TEMP_COLOR}
               status={tempStatus(room.temp, room.climate.tempRange)}
             />
             <Stat
               label="HUM"
-              value={room.hum.toFixed(1)}
+              value={room.hum}
               unit="%"
               color={HUM_COLOR}
               status={humStatus(room.hum, room.climate.humRange)}
@@ -587,14 +589,14 @@ function RoomStrip({ points, selectedId, onSelect }) {
                 variant="caption"
                 sx={{ fontSize: 8, color: TEMP_COLOR }}
               >
-                {p.temp.toFixed(1)}°
+                {p.temp === null ? "No data" : `${p.temp.toFixed(1)}°`}
               </Typography>
             </Stack>
             <Typography
               variant="caption"
               sx={{ fontSize: 8, color: HUM_COLOR }}
             >
-              {p.hum.toFixed(1)}% RH
+              {p.hum === null ? "No data" : `${p.hum.toFixed(1)}% RH`}
             </Typography>
           </Box>
         ))}
@@ -610,22 +612,6 @@ const toNum = (v) => {
 
 const mean = (arr) =>
   arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
-
-function seriesAvg(history, offset, fallback) {
-  if (Array.isArray(history) && history.length >= 2) {
-    let sum = 0;
-    let n = 0;
-    history.forEach((h) => {
-      const v = toNum(h.value);
-      if (v !== null) {
-        sum += v + offset;
-        n += 1;
-      }
-    });
-    if (n > 0) return sum / n;
-  }
-  return fallback;
-}
 
 function synthSeries(base, amp, seed, count = 20) {
   const out = [];
@@ -742,7 +728,7 @@ function SectionTitle({ icon, title, sub, action, index }) {
   );
 }
 
-/* ======================== Circular Gauge Item (ไม่มีกรอบ Card / สีเขียวเฉพาะ Chart) ======================== */
+/* ======================== Circular Gauge Item (สมดุลและรองรับข้อความในวงกลม) ======================== */
 function HeaderGauge({
   icon,
   label,
@@ -750,28 +736,39 @@ function HeaderGauge({
   unit,
   sub,
   progress = 0,
-  size = 80,
+  size = 68,
   compact = false,
+  accentColor = HUD_WHITE,
 }) {
   const pct = Math.max(0, Math.min(100, Number(progress) || 0));
-  const strokeWidth = compact ? 5 : 6.5;
+  const strokeWidth = compact ? 4.5 : 5.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (pct / 100) * circumference;
-  const valStr = String(value);
+  const valStr = String(value ?? "--");
+  const isTextValue = Number.isNaN(Number(valStr)) && valStr !== "--";
+
+  const centerFontSize = compact
+    ? valStr.length >= 4
+      ? 10
+      : 12
+    : isTextValue || valStr.length >= 4
+      ? 12.5
+      : 16;
 
   return (
     <Stack
       direction={compact ? "row" : "column"}
       alignItems="center"
-      spacing={compact ? 1.1 : 0.6}
+      justifyContent="center"
+      spacing={compact ? 1 : 0.65}
       sx={{
         minWidth: 0,
-        px: compact ? 0.5 : 0.75,
+        px: 0.5,
         py: 0.25,
       }}
     >
-      {/* Circular Donut Ring (สีเขียวเดียวกับ Bullet Chart) */}
+      {/* Circular Donut Ring */}
       <Box
         sx={{
           position: "relative",
@@ -792,8 +789,8 @@ function HeaderGauge({
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            fill="rgba(255, 255, 255, 0.035)"
-            stroke={withAlpha(HUD_WHITE, 0.22)}
+            fill="rgba(255, 255, 255, 0.03)"
+            stroke={withAlpha(HUD_WHITE, 0.16)}
             strokeWidth={strokeWidth}
           />
           {/* Inner Tick Ring */}
@@ -801,27 +798,30 @@ function HeaderGauge({
             <circle
               cx={size / 2}
               cy={size / 2}
-              r={radius - 5.5}
+              r={radius - 5}
               fill="none"
-                stroke={withAlpha(HUD_WHITE, 0.2)}
+              stroke={withAlpha(HUD_WHITE, 0.18)}
               strokeWidth={1}
               strokeDasharray="2 3"
             />
           )}
-          {/* Active Green Progress Arc */}
+          {/* Active Progress Arc */}
           <circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke={pct > 0 ? HUD_WHITE : "transparent"}
+            stroke={pct > 0 ? accentColor : "transparent"}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
             style={{
               transition: "stroke-dashoffset 450ms ease",
-              filter: `drop-shadow(0 0 4px ${withAlpha(HUD_WHITE, 0.45)})`,
+              filter:
+                pct > 0
+                  ? `drop-shadow(0 0 4px ${withAlpha(accentColor, 0.4)})`
+                  : "none",
             }}
           />
         </svg>
@@ -841,32 +841,26 @@ function HeaderGauge({
           <Typography
             noWrap
             sx={{
-              fontSize: compact
-                ? valStr.length > 4
-                  ? 11
-                  : 13
-                : valStr.length > 4
-                  ? 15
-                  : 18,
+              fontSize: centerFontSize,
               fontWeight: 800,
               lineHeight: 1,
-              letterSpacing: "-0.4px",
+              letterSpacing: isTextValue ? "0.4px" : "-0.3px",
               fontVariantNumeric: "tabular-nums",
               color: HUD_LIGHT,
             }}
           >
-            {value}
+            {valStr}
           </Typography>
           {unit && !compact && (
             <Typography
               variant="caption"
               noWrap
               sx={{
-                mt: 0.2,
-                fontSize: 8,
+                mt: 0.25,
+                fontSize: 7.5,
                 fontWeight: 800,
                 letterSpacing: "0.4px",
-                color: withAlpha(HUD_LIGHT, 0.8),
+                color: withAlpha(HUD_LIGHT, 0.72),
               }}
             >
               {unit}
@@ -875,10 +869,11 @@ function HeaderGauge({
         </Box>
       </Box>
 
-      {/* Label & Sub (ใช้สีตาม Theme หลัก) */}
+      {/* Label & Sub */}
       <Box
         sx={{
           minWidth: 0,
+          maxWidth: "100%",
           textAlign: compact ? "left" : "center",
         }}
       >
@@ -886,13 +881,14 @@ function HeaderGauge({
           direction="row"
           alignItems="center"
           justifyContent={compact ? "flex-start" : "center"}
-          spacing={0.5}
+          spacing={0.45}
         >
           <Box
             sx={{
               color: HUD_LIGHT,
               display: "flex",
               alignItems: "center",
+              flexShrink: 0,
             }}
           >
             {icon}
@@ -901,9 +897,9 @@ function HeaderGauge({
             variant="caption"
             noWrap
             sx={{
-              fontSize: compact ? 8.5 : 9,
+              fontSize: 8.5,
               fontWeight: 800,
-              letterSpacing: "0.7px",
+              letterSpacing: "0.6px",
               color: HUD_LIGHT,
             }}
           >
@@ -915,8 +911,8 @@ function HeaderGauge({
           noWrap
           sx={{
             display: "block",
-            fontSize: 8,
-            color: withAlpha(HUD_LIGHT, 0.62),
+            fontSize: 7.5,
+            color: withAlpha(HUD_LIGHT, 0.58),
             mt: 0.15,
           }}
         >
@@ -974,7 +970,7 @@ function BulletBarChart({ title, data, avg, min, max, unit, digits }) {
           className="data-readout"
           sx={{ fontSize: 14, fontWeight: 800, color: TELEMETRY_GREEN }}
         >
-          {latest ? format(latest.numeric) : "--"} {unit}
+          {latest ? `${format(latest.numeric)} ${unit}` : "No data"}
         </Typography>
       </Stack>
       <Box sx={{ position: "relative", flex: 1, minHeight: 0 }}>
@@ -1302,7 +1298,7 @@ function TelemetryCard({
             className="data-readout"
             sx={{ color: TELEMETRY_GREEN, fontWeight: 800 }}
           >
-            {last === null ? "--" : Number(last).toFixed(digits)} {unit}
+            {last === null ? "No data" : `${Number(last).toFixed(digits)} ${unit}`}
           </Typography>
         </Stack>
         <Stack
@@ -1480,7 +1476,13 @@ function MiniTrend({ title, color, data, unit }) {
   );
 }
 
-function Stat({ label, value, unit, color, status }) {
+function Stat({ label, value, unit, color, status, decimals = 1 }) {
+  const noData = value === null || value === undefined;
+  const shown = noData
+    ? "No data"
+    : typeof value === "number"
+      ? value.toFixed(decimals)
+      : value;
   return (
     <Box sx={{ flex: 1, minWidth: 0 }}>
       <Stack direction="row" alignItems="center" spacing={0.4}>
@@ -1504,17 +1506,19 @@ function Stat({ label, value, unit, color, status }) {
       <Typography
         className="data-readout"
         sx={{
-          fontSize: 18,
+          fontSize: noData ? 12 : 18,
           fontWeight: 800,
           lineHeight: 1.15,
-          color,
-          textShadow: `0 0 10px ${withAlpha(color, 0.4)}`,
+          color: noData ? "#a3a3a3" : color,
+          textShadow: noData ? "none" : `0 0 10px ${withAlpha(color, 0.4)}`,
         }}
       >
-        {value}
-        <Typography component="span" variant="caption" sx={{ ml: 0.3 }}>
-          {unit}
-        </Typography>
+        {shown}
+        {!noData && (
+          <Typography component="span" variant="caption" sx={{ ml: 0.3 }}>
+            {unit}
+          </Typography>
+        )}
       </Typography>
       <Typography
         variant="caption"
@@ -1600,7 +1604,7 @@ function RoomCard({ p, selected, onSelect }) {
       <Stack direction="row" spacing={1}>
         <Stat
           label="TEMP"
-          value={p.temp.toFixed(1)}
+          value={p.temp}
           unit="°C"
           color={TEMP_COLOR}
           status={ts}
@@ -1608,7 +1612,7 @@ function RoomCard({ p, selected, onSelect }) {
         <Divider orientation="vertical" flexItem />
         <Stat
           label="HUM"
-          value={p.hum.toFixed(1)}
+          value={p.hum}
           unit="%"
           color={HUM_COLOR}
           status={hs}
@@ -1714,21 +1718,23 @@ function GateMeter({ label, value, unit, color, range, decimals = 1 }) {
         <Typography
           className="data-readout"
           sx={{
-            fontSize: 17,
+            fontSize: safe === null ? 11 : 17,
             fontWeight: 800,
-            lineHeight: 1,
-            color,
-            textShadow: `0 0 10px ${withAlpha(color, 0.35)}`,
+            lineHeight: 1.4,
+            color: safe === null ? "#a3a3a3" : color,
+            textShadow: safe === null ? "none" : `0 0 10px ${withAlpha(color, 0.35)}`,
           }}
         >
-          {safe === null ? "--" : safe.toFixed(decimals)}
+          {safe === null ? "No data" : safe.toFixed(decimals)}
         </Typography>
-        <Typography
-          variant="caption"
-          sx={{ fontSize: 8.5, color: withAlpha(color, 0.9) }}
-        >
-          {unit}
-        </Typography>
+        {safe !== null && (
+          <Typography
+            variant="caption"
+            sx={{ fontSize: 8.5, color: withAlpha(color, 0.9) }}
+          >
+            {unit}
+          </Typography>
+        )}
       </Stack>
       <Box
         sx={{
@@ -2557,14 +2563,14 @@ function FloorPlanDrawing({ points }) {
                 y={cy + 0.16}
                 textAnchor="middle"
                 fill={status.color}
-                fontSize={0.86}
+                fontSize={temp === null ? 0.34 : 0.86}
                 fontWeight={800}
                 fontFamily="monospace"
                 style={{
                   filter: `drop-shadow(0 0 5px ${withAlpha(status.color, 0.55)})`,
                 }}
               >
-                {temp.toFixed(1)}
+                {temp === null ? "No data" : temp.toFixed(1)}
               </text>
               <text
                 x={b.cx}
@@ -2826,7 +2832,7 @@ function FloorPlanDrawing({ points }) {
                   fontWeight={800}
                   fontFamily="monospace"
                 >
-                  {temp === null ? "—" : temp.toFixed(1)}
+                  {temp === null ? "No data" : temp.toFixed(1)}
                 </text>
                 {i < ROOMS.length - 1 && (
                   <line
@@ -3077,8 +3083,9 @@ function ComparisonPanel({ points }) {
 }
 
 function ClimatePanel({ points, compact = false }) {
-  const temps = points.map((p) => p.temp);
-  const hums = points.map((p) => p.hum);
+  const plotted = points.filter((p) => p.hasData);
+  const temps = plotted.length ? plotted.map((p) => p.temp) : [23, 27];
+  const hums = plotted.length ? plotted.map((p) => p.hum) : [45, 60];
   const xDomain = [
     Math.floor(Math.min(...temps) - 1),
     Math.ceil(Math.max(...temps) + 1),
@@ -3087,7 +3094,7 @@ function ClimatePanel({ points, compact = false }) {
     Math.floor(Math.min(...hums) - 4),
     Math.ceil(Math.max(...hums) + 4),
   ];
-  const data = points.map((p) => ({
+  const data = plotted.map((p) => ({
     x: p.temp,
     y: p.hum,
     temp: p.temp,
@@ -3139,6 +3146,22 @@ function ClimatePanel({ points, compact = false }) {
           </Typography>
         </Stack>
         <Box sx={{ width: "100%", flex: 1, minHeight: 0 }}>
+          {!plotted.length ? (
+            <Box
+              sx={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#a3a3a3",
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              No data
+            </Box>
+          ) : (
           <ResponsiveContainer width="100%" height="100%">
             <ScatterChart margin={{ top: 10, right: 30, left: 4, bottom: 4 }}>
               <CartesianGrid
@@ -3192,6 +3215,7 @@ function ClimatePanel({ points, compact = false }) {
               </Scatter>
             </ScatterChart>
           </ResponsiveContainer>
+          )}
         </Box>
       </Box>
     </Paper>
@@ -3200,8 +3224,6 @@ function ClimatePanel({ points, compact = false }) {
 
 export default function AnalyticsPage({
   sensorData,
-  tempHistory = [],
-  humHistory = [],
   gasHistory = [],
   pmHistory = [],
   connected = false,
@@ -3209,20 +3231,18 @@ export default function AnalyticsPage({
   leds = {},
   isDay = true,
 }) {
+  const { t } = useSettings();
   const [selectedId, setSelectedId] = useState("master");
 
   const points = useMemo(() => {
-    const liveT = toNum(sensorData?.dht22?.temp);
-    const liveH = toNum(sensorData?.dht22?.humidity);
+    const rooms = sensorData?.rooms || {};
     const gasVal = toNum(sensorData?.mq2?.ppm);
     return MONITORED_ROOMS.map((room, idx) => {
       const climate = ROOM_CLIMATE[room.id] || ROOM_CLIMATE.living;
-      const tempFallback =
-        liveT !== null ? liveT + climate.tempOffset : climate.baseTemp;
-      const humFallback =
-        liveH !== null ? liveH + climate.humOffset : climate.baseHum;
-      const temp = seriesAvg(tempHistory, climate.tempOffset, tempFallback);
-      const hum = seriesAvg(humHistory, climate.humOffset, humFallback);
+      const live = rooms[room.id];
+      const hasData = Boolean(live?.hasData);
+      const temp = hasData ? toNum(live.temp) : null;
+      const hum = hasData ? toNum(live.humidity) : null;
       return {
         id: room.id,
         name: room.name,
@@ -3232,31 +3252,20 @@ export default function AnalyticsPage({
         meta: ROOM_TYPES[room.type],
         color: ROOM_TYPES[room.type].color,
         climate,
-        temp: +temp.toFixed(1),
-        hum: +hum.toFixed(1),
+        hasData,
+        temp,
+        hum,
         devices: ROOM_DEVICES[room.id] || [],
         gas: room.id === "kitchen" ? gasVal : null,
-        tempSeries: roomSeries(
-          tempHistory,
-          climate.tempOffset,
-          tempFallback,
-          0.6,
-          idx + 3,
-        ),
-        humSeries: roomSeries(
-          humHistory,
-          climate.humOffset,
-          humFallback,
-          2.2,
-          idx + 7,
-        ),
+        tempSeries: hasData ? live.tempHistory || [] : [],
+        humSeries: hasData ? live.humHistory || [] : [],
         gasSeries:
           room.id === "kitchen"
             ? roomSeries(gasHistory, 0, gasVal === null ? 420 : gasVal, 35, 11)
             : null,
       };
     });
-  }, [sensorData, tempHistory, humHistory, gasHistory]);
+  }, [sensorData, gasHistory]);
 
   const pmRows = useMemo(
     () =>
@@ -3281,8 +3290,11 @@ export default function AnalyticsPage({
     return null;
   }, [pmRows]);
 
-  const avgTemp = mean(points.map((p) => p.temp));
-  const avgHum = mean(points.map((p) => p.hum));
+  const dataPoints = points.filter((p) => p.hasData);
+  const avgTemp = dataPoints.length
+    ? mean(dataPoints.map((p) => p.temp))
+    : null;
+  const avgHum = dataPoints.length ? mean(dataPoints.map((p) => p.hum)) : null;
   const gasVal = toNum(sensorData?.mq2?.ppm);
   const totalDevices = points.reduce((a, p) => a + p.devices.length, 0);
   const alerts = Array.isArray(alertLogs)
@@ -3355,13 +3367,18 @@ export default function AnalyticsPage({
               position: "relative",
               overflow: "hidden",
               borderRadius: 0,
-              p: 1.25,
+              p: 1.5,
             }}
           >
             <div className="sweep-line" />
 
             {/* Top Title Bar */}
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={1}
+              sx={{ minWidth: 0 }}
+            >
               <InsightsIcon
                 sx={{
                   fontSize: 22,
@@ -3379,9 +3396,11 @@ export default function AnalyticsPage({
                 >
                   ANALYTICS DASHBOARD
                 </Typography>
-                <Typography variant="caption" sx={{ color: withAlpha(HUD_LIGHT, 0.65) }}>
-                  Digital twin • อุณหภูมิ / ความชื้น / คุณภาพอากาศ / อุปกรณ์
-                  ของทุกห้อง
+                <Typography
+                  variant="caption"
+                  sx={{ color: withAlpha(HUD_LIGHT, 0.65) }}
+                >
+                  {t("digitalTwin")} · {t("envTelemetry")}
                 </Typography>
               </Box>
               <Button
@@ -3422,89 +3441,93 @@ export default function AnalyticsPage({
                   letterSpacing: "0.8px",
                   color: HUD_LIGHT,
                   backgroundColor: connected
-                    ? withAlpha(HUD_WHITE, 0.16)
+                    ? withAlpha(OK_COLOR, 0.18)
                     : withAlpha(HUD_LIGHT, 0.1),
-                  boxShadow: connected
-                    ? `0 0 8px ${withAlpha(HUD_WHITE, 0.28)}`
-                    : "none",
-                  "& .MuiChip-icon": { color: HUD_LIGHT },
+                  border: `1px solid ${connected ? withAlpha(OK_COLOR, 0.45) : "transparent"}`,
+                  "& .MuiChip-icon": {
+                    color: connected ? OK_COLOR : HUD_LIGHT,
+                  },
                 }}
               />
             </Stack>
 
             <Divider
-              sx={{ my: 1, borderColor: withAlpha(HUD_WHITE, 0.2) }}
+              sx={{ my: 1.25, borderColor: withAlpha(HUD_WHITE, 0.16) }}
             />
 
-            {/* Telemetry Header Strip (ไม่มี Card แยก + ขนาดเล็ก-ใหญ่ตามความสำคัญ) */}
+            {/* Telemetry Header Strip: จัดวางแบบ 3 : 2 : 3 สมดุลกันและขนาดเท่ากันทั้งแถว */}
             <Box
               sx={{
                 display: "grid",
                 gridTemplateColumns: {
                   xs: "1fr",
-                  sm: "repeat(2, minmax(0, 1fr))",
-                  lg: "1.2fr 0.85fr 1fr",
+                  md: "1fr 1fr",
+                  lg: "minmax(0, 3fr) auto minmax(0, 2fr) auto minmax(0, 3fr)",
                 },
                 alignItems: "center",
-                gap: { xs: 1.25, md: 1.5 },
+                gap: { xs: 1.5, lg: 1 },
               }}
             >
-              {/* กลุ่มที่ 1: ค่าหลักขนาดใหญ่ (Primary Environment) */}
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                spacing={{ xs: 1, sm: 1.25 }}
-                flexWrap="wrap"
-                useFlexGap
-                sx={{ minWidth: 0 }}
+              {/* กลุ่มที่ 1: สภาพอากาศภายในห้อง (3 วงกลม) */}
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: 0.5,
+                  minWidth: 0,
+                }}
               >
                 <HeaderGauge
-                  size={88}
+                  size={68}
                   icon={<ThermostatIcon sx={{ fontSize: 13 }} />}
                   label="AVG TEMP"
-                  value={avgTemp === null ? "--" : avgTemp.toFixed(1)}
+                  value={avgTemp === null ? "No data" : avgTemp.toFixed(1)}
                   unit="°C"
                   progress={avgTemp === null ? 0 : (avgTemp / 45) * 100}
                   sub="เฉลี่ยทุกห้อง"
                 />
                 <HeaderGauge
-                  size={88}
+                  size={68}
                   icon={<WaterDropIcon sx={{ fontSize: 13 }} />}
                   label="AVG HUMIDITY"
-                  value={avgHum === null ? "--" : avgHum.toFixed(1)}
+                  value={avgHum === null ? "No data" : avgHum.toFixed(1)}
                   unit="%"
                   progress={avgHum === null ? 0 : avgHum}
                   sub="เฉลี่ยทุกห้อง"
                 />
                 <HeaderGauge
-                  size={88}
-                  icon={<Co2Icon sx={{ fontSize: 13 }} />}
+                  size={68}
+                  icon={<Co2Icon sx={{ fontSize: 14 }} />}
                   label="AIR QUALITY"
                   value={gasVal === null ? "--" : gasVal.toFixed(0)}
                   unit="ppm"
                   progress={gasVal === null ? 0 : (gasVal / 1200) * 100}
                   sub={gasStatus(gasVal).label}
                 />
-              </Stack>
+              </Box>
 
-              {/* กลุ่มที่ 2: ค่าฝุ่นภายนอกขนาดกลาง (Outdoor Air) */}
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                spacing={1}
-                flexWrap="wrap"
-                useFlexGap
+              <Divider
+                orientation="vertical"
+                flexItem
                 sx={{
+                  display: { xs: "none", lg: "block" },
+                  borderColor: withAlpha(HUD_WHITE, 0.14),
+                  my: 0.5,
+                }}
+              />
+
+              {/* กลุ่มที่ 2: ค่าฝุ่นภายนอก (2 วงกลม) */}
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: 0.5,
                   minWidth: 0,
-                  borderLeft: { xs: "none", lg: `1px solid ${withAlpha(HUD_WHITE, 0.14)}` },
-                  pl: { xs: 0, lg: 1.5 },
                 }}
               >
                 <HeaderGauge
-                  size={72}
-                  icon={<AirIcon sx={{ fontSize: 12 }} />}
+                  size={68}
+                  icon={<AirIcon sx={{ fontSize: 13 }} />}
                   label="PM2.5"
                   value={pm25 === null ? "--" : pm25}
                   unit="µg/m³"
@@ -3512,68 +3535,72 @@ export default function AnalyticsPage({
                   sub="OUTDOOR"
                 />
                 <HeaderGauge
-                  size={72}
-                  icon={<AirIcon sx={{ fontSize: 12 }} />}
+                  size={68}
+                  icon={<AirIcon sx={{ fontSize: 13 }} />}
                   label="PM10"
                   value={pm10 === null ? "--" : pm10}
                   unit="µg/m³"
                   progress={pm10 === null ? 0 : (pm10 / 250) * 100}
                   sub="OUTDOOR"
                 />
-              </Stack>
+              </Box>
 
-              {/* กลุ่มที่ 3: สถานะระบบขนาดกะทัดรัด (Compact System Strip) */}
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                spacing={0.75}
-                flexWrap="wrap"
-                useFlexGap
+              <Divider
+                orientation="vertical"
+                flexItem
                 sx={{
+                  display: { xs: "none", lg: "block" },
+                  borderColor: withAlpha(HUD_WHITE, 0.14),
+                  my: 0.5,
+                }}
+              />
+
+              {/* กลุ่มที่ 3: สถานะระบบและอุปกรณ์ (3 วงกลมขนาดเท่ากัน ไม่โดนตัดคำ) */}
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: 0.5,
                   minWidth: 0,
-                  borderLeft: { xs: "none", lg: `1px solid ${withAlpha(HUD_WHITE, 0.14)}` },
-                  pl: { xs: 0, lg: 1.5 },
                 }}
               >
                 <HeaderGauge
-                  compact
-                  size={46}
-                  icon={<SensorsIcon sx={{ fontSize: 12 }} />}
+                  size={68}
+                  icon={<SensorsIcon sx={{ fontSize: 13 }} />}
                   label="DEVICES"
                   value={totalDevices}
-                  unit="nodes"
+                  unit="NODES"
                   progress={totalDevices > 0 ? 100 : 0}
                   sub={`${points.length} rooms`}
                 />
                 <HeaderGauge
-                  compact
-                  size={46}
-                  icon={<WarningAmberIcon sx={{ fontSize: 12 }} />}
+                  size={68}
+                  icon={<WarningAmberIcon sx={{ fontSize: 13 }} />}
                   label="ALERTS"
                   value={alerts}
-                  unit="active"
+                  unit="ACTIVE"
                   progress={alerts > 0 ? Math.min(100, alerts * 20) : 0}
                   sub={alerts > 0 ? "ต้องตรวจสอบ" : "ปกติ"}
+                  accentColor={alerts > 0 ? ALERT_COLOR : HUD_WHITE}
                 />
                 <HeaderGauge
-                  compact
-                  size={46}
-                  icon={<RouterIcon sx={{ fontSize: 12 }} />}
+                  size={68}
+                  icon={<RouterIcon sx={{ fontSize: 13 }} />}
                   label="LINK STATUS"
                   value={connected ? "LIVE" : "STBY"}
                   unit={connected ? "ONLINE" : "IDLE"}
                   progress={connected ? 100 : 25}
                   sub="MQTT / Sensors"
+                  accentColor={connected ? OK_COLOR : HUD_WHITE}
                 />
-              </Stack>
+              </Box>
             </Box>
           </Paper>
 
           <SectionTitle
             index="01"
             icon={<AccountTreeIcon sx={{ fontSize: 16 }} />}
-            title="DIGITAL TWIN · 3D PREVIEW"
+            title={t("digitalTwin")}
             sub="ห้องที่เลือก • หมุนช้าแบบล็อคมุมมอง"
           />
           <DigitalTwinPanel
@@ -3588,7 +3615,7 @@ export default function AnalyticsPage({
           <SectionTitle
             index="02"
             icon={<InsightsIcon sx={{ fontSize: 16 }} />}
-            title="ENVIRONMENT TELEMETRY"
+            title={t("envTelemetry")}
             sub="แนวโน้มเซนเซอร์แบบเรียลไทม์"
             action={
               <Button
@@ -3700,8 +3727,8 @@ export default function AnalyticsPage({
 
           <SectionTitle
             index="04"
-            icon={<BoltIcon sx={{ fontSize: 16 }} />}
-            title="ENERGY FLOW · PZEM AC"
+            icon={<ElectricMeterIcon sx={{ fontSize: 16, color: "primary.main" }} />}
+            title={`${t("energyFlow")} · PZEM AC`}
             sub="แบบ Drawing 2D จริง • เส้น AC/DC • ค่า AC เท่านั้น"
             action={
               <Chip
@@ -3725,7 +3752,7 @@ export default function AnalyticsPage({
           <SectionTitle
             index="05"
             icon={<SensorsIcon sx={{ fontSize: 16 }} />}
-            title="ROOM CLIMATE DETAIL"
+            title={t("roomClimateDetail")}
             sub="กราฟอุณหภูมิ / ความชื้น / แก๊ส แยกตามห้อง (กดการ์ดเพื่อดู 3D)"
           />
           <Box
@@ -3750,7 +3777,7 @@ export default function AnalyticsPage({
             ))}
           </Box>
 
-          <AlertLogPanel logs={alertLogs} />
+          <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} />
         </Box>
       </Box>
     </Box>

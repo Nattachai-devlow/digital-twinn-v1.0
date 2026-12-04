@@ -50,22 +50,6 @@ const toNum = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-function seriesAvg(history, offset, fallback) {
-  if (Array.isArray(history) && history.length >= 2) {
-    let sum = 0;
-    let n = 0;
-    history.forEach((h) => {
-      const v = toNum(h.value);
-      if (v !== null) {
-        sum += v + offset;
-        n += 1;
-      }
-    });
-    if (n > 0) return sum / n;
-  }
-  return fallback;
-}
-
 function tempStatus(v, [min, max]) {
   if (v === null) return { label: "NO DATA", color: "#a3a3a3" };
   if (v < min) return { label: "COOL", color: HUM_COLOR };
@@ -80,24 +64,19 @@ function humStatus(v, [min, max]) {
   return { label: "COMFORT", color: COMFORT_COLOR };
 }
 
-function buildPoints(sensorData, tempHistory, humHistory) {
-  const liveT = toNum(sensorData?.dht22?.temp);
-  const liveH = toNum(sensorData?.dht22?.humidity);
+function buildPoints(sensorData) {
   return MONITORED_ROOMS.map((room) => {
     const climate = ROOM_CLIMATE[room.id] || ROOM_CLIMATE.living;
-    const tempFallback =
-      liveT !== null ? liveT + climate.tempOffset : climate.baseTemp;
-    const humFallback =
-      liveH !== null ? liveH + climate.humOffset : climate.baseHum;
-    const temp = seriesAvg(tempHistory, climate.tempOffset, tempFallback);
-    const hum = seriesAvg(humHistory, climate.humOffset, humFallback);
+    const live = sensorData?.rooms?.[room.id];
+    const hasData = Boolean(live?.hasData);
     return {
       id: room.id,
       name: room.name,
       type: room.type,
       color: ROOM_TYPES[room.type].color,
-      temp: +temp.toFixed(1),
-      hum: +hum.toFixed(1),
+      temp: hasData ? toNum(live.temp) : null,
+      hum: hasData ? toNum(live.humidity) : null,
+      hasData,
       tempRange: climate.tempRange,
       humRange: climate.humRange,
     };
@@ -173,7 +152,7 @@ function ScatterTooltip({ active, payload }) {
         display="block"
         sx={{ color: TEMP_COLOR, fontWeight: 700 }}
       >
-        TEMP {d.temp.toFixed(1)} °C
+        TEMP {d.hasData ? `${d.temp.toFixed(1)} °C` : "No data"}
       </Typography>
       <Typography
         variant="caption"
@@ -181,19 +160,40 @@ function ScatterTooltip({ active, payload }) {
         display="block"
         sx={{ color: HUM_COLOR, fontWeight: 700 }}
       >
-        HUM {d.hum.toFixed(1)} %
+        HUM {d.hasData ? `${d.hum.toFixed(1)} %` : "No data"}
       </Typography>
     </Paper>
   );
 }
 
 function ClimateScatterChart({ points, showLabels = false, compact = false }) {
-  const temps = points.map((p) => p.temp);
-  const hums = points.map((p) => p.hum);
+  const plotted = points.filter((p) => p.hasData);
+  const temps = plotted.length ? plotted.map((p) => p.temp) : [23, 27];
+  const hums = plotted.length ? plotted.map((p) => p.hum) : [45, 60];
   const tMin = Math.floor(Math.min(...temps)) - 1;
   const tMax = Math.ceil(Math.max(...temps)) + 1;
   const hMin = Math.floor(Math.min(...hums)) - 4;
   const hMax = Math.ceil(Math.max(...hums)) + 4;
+
+  if (!plotted.length) {
+    return (
+      <Box
+        sx={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#a3a3a3",
+          fontSize: compact ? 11 : 14,
+          fontWeight: 700,
+          letterSpacing: "0.5px",
+        }}
+      >
+        No data
+      </Box>
+    );
+  }
 
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -268,7 +268,7 @@ function ClimateScatterChart({ points, showLabels = false, compact = false }) {
           content={<ScatterTooltip />}
         />
         <Scatter
-          data={points}
+          data={plotted}
           isAnimationActive={false}
           shape={(p) => (
             <RoomPoint {...p} showLabel={showLabels} compact={compact} />
@@ -351,17 +351,21 @@ function RoomDetailRow({ point }) {
           <Typography
             className="data-readout"
             sx={{
-              fontSize: 20,
+              fontSize: point.hasData ? 20 : 14,
               fontWeight: 800,
-              lineHeight: 1.15,
-              color: TEMP_COLOR,
-              textShadow: `0 0 10px ${withAlpha(TEMP_COLOR, 0.45)}`,
+              lineHeight: 1.45,
+              color: point.hasData ? TEMP_COLOR : "#a3a3a3",
+              textShadow: point.hasData
+                ? `0 0 10px ${withAlpha(TEMP_COLOR, 0.45)}`
+                : "none",
             }}
           >
-            {point.temp.toFixed(1)}
-            <Typography component="span" variant="caption" sx={{ ml: 0.3 }}>
-              °C
-            </Typography>
+            {point.hasData ? point.temp.toFixed(1) : "No data"}
+            {point.hasData && (
+              <Typography component="span" variant="caption" sx={{ ml: 0.3 }}>
+                °C
+              </Typography>
+            )}
           </Typography>
           <Typography
             variant="caption"
@@ -396,17 +400,21 @@ function RoomDetailRow({ point }) {
           <Typography
             className="data-readout"
             sx={{
-              fontSize: 20,
+              fontSize: point.hasData ? 20 : 14,
               fontWeight: 800,
-              lineHeight: 1.15,
-              color: HUM_COLOR,
-              textShadow: `0 0 10px ${withAlpha(HUM_COLOR, 0.45)}`,
+              lineHeight: 1.45,
+              color: point.hasData ? HUM_COLOR : "#a3a3a3",
+              textShadow: point.hasData
+                ? `0 0 10px ${withAlpha(HUM_COLOR, 0.45)}`
+                : "none",
             }}
           >
-            {point.hum.toFixed(1)}
-            <Typography component="span" variant="caption" sx={{ ml: 0.3 }}>
-              %
-            </Typography>
+            {point.hasData ? point.hum.toFixed(1) : "No data"}
+            {point.hasData && (
+              <Typography component="span" variant="caption" sx={{ ml: 0.3 }}>
+                %
+              </Typography>
+            )}
           </Typography>
           <Typography
             variant="caption"
@@ -420,17 +428,10 @@ function RoomDetailRow({ point }) {
   );
 }
 
-export default function RoomClimateScatter({
-  sensorData,
-  tempHistory = [],
-  humHistory = [],
-}) {
+export default function RoomClimateScatter({ sensorData }) {
   const [expanded, setExpanded] = useState(false);
 
-  const points = useMemo(
-    () => buildPoints(sensorData, tempHistory, humHistory),
-    [sensorData, tempHistory, humHistory],
-  );
+  const points = useMemo(() => buildPoints(sensorData), [sensorData]);
 
   useEffect(() => {
     if (!expanded) return undefined;

@@ -8,16 +8,17 @@ import BoltIcon from "@mui/icons-material/Bolt";
 import SettingsIcon from "@mui/icons-material/Settings";
 import SettingsInputAntennaIcon from "@mui/icons-material/SettingsInputAntenna";
 import SettingsEthernetIcon from "@mui/icons-material/SettingsEthernet";
+import TuneIcon from "@mui/icons-material/Tune";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import { useSettings } from "../../context/SettingsContext";
 
 const NAV_HEIGHT = 58;
 const NAV_DARK = "#0B0B0D";
 const NAV_SURFACE = "#131316";
-const NAV_RED = "#C8102E";
 const NAV_FONT = '"Chakra Petch", "Kanit", sans-serif';
 const TAB_CLIP = "polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%)";
 
-const navTabSx = (active, overlap = false) => ({
+const navTabSx = (active, overlap = false, navRed = "var(--accent)") => ({
   minHeight: NAV_HEIGHT,
   minWidth: { xs: 52, sm: 84, md: 108, lg: 124 },
   ml: overlap ? { xs: "-6px", sm: "-10px", md: "-14px" } : 0,
@@ -39,9 +40,7 @@ const navTabSx = (active, overlap = false) => ({
   letterSpacing: { xs: "0.5px", md: "1px" },
   textTransform: "none",
   whiteSpace: "nowrap",
-  backgroundColor: active
-    ? `${NAV_RED} !important`
-    : `${NAV_SURFACE} !important`,
+  backgroundColor: active ? `${navRed} !important` : `${NAV_SURFACE} !important`,
   clipPath: TAB_CLIP,
   pointerEvents: "auto",
   transition: "background-color 0.25s ease",
@@ -52,12 +51,12 @@ const navTabSx = (active, overlap = false) => ({
     top: 0,
     bottom: 0,
     width: 3,
-    backgroundColor: active ? "#ffffff !important" : `${NAV_RED} !important`,
+    backgroundColor: active ? "#ffffff !important" : `${navRed} !important`,
     transform: "skewX(-13.5deg)",
     zIndex: 1,
   },
   "&:hover": {
-    backgroundColor: active ? `${NAV_RED} !important` : "#1F1F24 !important",
+    backgroundColor: active ? `${navRed} !important` : "#1F1F24 !important",
   },
 });
 
@@ -67,7 +66,10 @@ export default function MainNav({
   settingsActive = false,
   onOpenNetworkConfig,
   onOpenMqttConfig,
+  onOpenSystemSettings,
 }) {
+  const { t, accent } = useSettings();
+  const NAV_RED = accent.main;
   const [settingsAnchor, setSettingsAnchor] = useState(null);
   const settingsOpen = Boolean(settingsAnchor);
   const highlightSetting = settingsActive || settingsOpen;
@@ -82,6 +84,11 @@ export default function MainNav({
   const handleMqttConfig = () => {
     closeSettings();
     if (onOpenMqttConfig) onOpenMqttConfig();
+  };
+
+  const handleSystemSettings = () => {
+    closeSettings();
+    if (onOpenSystemSettings) onOpenSystemSettings();
   };
 
   return (
@@ -169,7 +176,7 @@ export default function MainNav({
           aria-label="Overview"
           aria-pressed={value === "overview"}
           onClick={() => onChange("overview")}
-          sx={navTabSx(value === "overview")}
+          sx={navTabSx(value === "overview", false, NAV_RED)}
         >
           <HomeIcon sx={{ fontSize: { xs: 15, md: 18 } }} />
           <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
@@ -183,7 +190,7 @@ export default function MainNav({
           aria-label="Live View"
           aria-pressed={value === "cctv"}
           onClick={() => onChange("cctv")}
-          sx={navTabSx(value === "cctv", true)}
+          sx={navTabSx(value === "cctv", true, NAV_RED)}
         >
           <VideocamIcon sx={{ fontSize: { xs: 15, md: 18 } }} />
           <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
@@ -197,7 +204,7 @@ export default function MainNav({
           aria-label="Analytics"
           aria-pressed={value === "analytics"}
           onClick={() => onChange("analytics")}
-          sx={navTabSx(value === "analytics", true)}
+          sx={navTabSx(value === "analytics", true, NAV_RED)}
         >
           <InsightsIcon sx={{ fontSize: { xs: 15, md: 18 } }} />
           <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
@@ -211,7 +218,7 @@ export default function MainNav({
           aria-label="Energy"
           aria-pressed={value === "energy"}
           onClick={() => onChange("energy")}
-          sx={navTabSx(value === "energy", true)}
+          sx={navTabSx(value === "energy", true, NAV_RED)}
         >
           <BoltIcon sx={{ fontSize: { xs: 15, md: 18 } }} />
           <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
@@ -276,7 +283,7 @@ export default function MainNav({
       >
         <SettingsIcon sx={{ fontSize: { xs: 15, md: 18 } }} />
         <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-          Setting
+          {t("setting")}
         </Box>
         <ExpandMoreIcon
           sx={{
@@ -315,11 +322,11 @@ export default function MainNav({
             fontWeight: 700,
             gap: 1.5,
             py: 1.25,
-            "&:hover": { backgroundColor: "rgba(200, 16, 46, 0.2)" },
+            "&:hover": { backgroundColor: `rgba(${accent.rgb}, 0.2)` },
           }}
         >
           <SettingsEthernetIcon sx={{ fontSize: 18, color: NAV_RED }} />
-          Network Configuration
+          {t("networkConfig")}
         </MenuItem>
         <Divider sx={{ borderColor: "#27272A", my: "0 !important" }} />
         <MenuItem
@@ -330,11 +337,26 @@ export default function MainNav({
             fontWeight: 700,
             gap: 1.5,
             py: 1.25,
-            "&:hover": { backgroundColor: "rgba(200, 16, 46, 0.2)" },
+            "&:hover": { backgroundColor: `rgba(${accent.rgb}, 0.2)` },
           }}
         >
           <SettingsInputAntennaIcon sx={{ fontSize: 18, color: NAV_RED }} />
-          MQTT Config
+          {t("mqttConfig")}
+        </MenuItem>
+        <Divider sx={{ borderColor: "#27272A", my: "0 !important" }} />
+        <MenuItem
+          onClick={handleSystemSettings}
+          sx={{
+            fontFamily: NAV_FONT,
+            fontSize: 13,
+            fontWeight: 700,
+            gap: 1.5,
+            py: 1.25,
+            "&:hover": { backgroundColor: `rgba(${accent.rgb}, 0.2)` },
+          }}
+        >
+          <TuneIcon sx={{ fontSize: 18, color: NAV_RED }} />
+          {t("system")}
         </MenuItem>
       </Menu>
     </Box>

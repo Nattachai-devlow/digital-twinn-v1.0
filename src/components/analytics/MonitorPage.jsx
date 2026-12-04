@@ -66,6 +66,33 @@ function withAlpha(hex, alpha) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+function aggregateRoomHistory(rooms, field) {
+  const buckets = new Map();
+  Object.values(rooms || {}).forEach((room) => {
+    const hist = field === "temp" ? room.tempHistory : room.humHistory;
+    (Array.isArray(hist) ? hist : []).forEach((pt) => {
+      const v = toNum(pt.value);
+      if (v === null) return;
+      const arr = buckets.get(pt.time) || [];
+      arr.push(v);
+      buckets.set(pt.time, arr);
+    });
+  });
+  return Array.from(buckets.entries())
+    .map(([time, arr]) => ({
+      time,
+      value: +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1),
+    }))
+    .slice(-15);
+}
+
+function averageRoomValue(rooms, field) {
+  const fresh = Object.values(rooms || {}).filter((r) => r.hasData);
+  if (!fresh.length) return null;
+  const total = fresh.reduce((sum, r) => sum + toNum(r[field]), 0);
+  return total / fresh.length;
+}
+
 function Kpi({ icon, label, value, unit, color, sub }) {
   return (
     <Paper className="hud-frame hud-sweep" elevation={0} sx={{ p: 1.25, borderRadius: 0 }}>
@@ -119,7 +146,7 @@ function TrendCard({ title, code, icon, color, data, unit, gradientId, value }) 
           {code}
         </Typography>
         <Typography className="data-readout" sx={{ fontSize: 13, fontWeight: 800, color }}>
-          {value === null || value === undefined ? "--" : value} {unit}
+          {value === null || value === undefined ? "No data" : `${value} ${unit}`}
         </Typography>
       </Stack>
       <Box sx={{ width: "100%", height: 190 }}>
@@ -232,8 +259,6 @@ function PmTrendCard({ data, pm25, pm10 }) {
 
 export default function MonitorPage({
   sensorData,
-  tempHistory = [],
-  humHistory = [],
   gasHistory = [],
   pmHistory = [],
   connected = false,
@@ -248,9 +273,12 @@ export default function MonitorPage({
     return () => clearInterval(id);
   }, []);
 
-  const temp = toNum(sensorData?.dht22?.temp);
-  const hum = toNum(sensorData?.dht22?.humidity);
+  const rooms = useMemo(() => sensorData?.rooms || {}, [sensorData]);
+  const temp = averageRoomValue(rooms, "temp");
+  const hum = averageRoomValue(rooms, "humidity");
   const gas = toNum(sensorData?.mq2?.ppm);
+  const tempSeries = useMemo(() => aggregateRoomHistory(rooms, "temp"), [rooms]);
+  const humSeries = useMemo(() => aggregateRoomHistory(rooms, "hum"), [rooms]);
 
   const pmRows = useMemo(
     () =>
@@ -353,18 +381,18 @@ export default function MonitorPage({
         <Kpi
           icon={<ThermostatIcon sx={{ fontSize: 16 }} />}
           label="TEMPERATURE"
-          value={temp === null ? "--" : temp.toFixed(1)}
+          value={temp === null ? "No data" : temp.toFixed(1)}
           unit="°C"
           color={TEMP_COLOR}
-          sub="DHT22 • primary sensor"
+          sub="DHT22 • average of rooms"
         />
         <Kpi
           icon={<WaterDropIcon sx={{ fontSize: 16 }} />}
           label="HUMIDITY"
-          value={hum === null ? "--" : hum.toFixed(1)}
+          value={hum === null ? "No data" : hum.toFixed(1)}
           unit="%"
           color={HUM_COLOR}
-          sub="DHT22 • primary sensor"
+          sub="DHT22 • average of rooms"
         />
         <Kpi
           icon={<Co2Icon sx={{ fontSize: 16 }} />}
@@ -419,7 +447,7 @@ export default function MonitorPage({
           code="DHT22"
           icon={<ThermostatIcon sx={{ fontSize: 16 }} />}
           color={TEMP_COLOR}
-          data={tempHistory}
+          data={tempSeries}
           unit="°C"
           gradientId="mon-temp"
           value={temp === null ? null : temp.toFixed(1)}
@@ -429,7 +457,7 @@ export default function MonitorPage({
           code="DHT22"
           icon={<WaterDropIcon sx={{ fontSize: 16 }} />}
           color={HUM_COLOR}
-          data={humHistory}
+          data={humSeries}
           unit="%"
           gradientId="mon-hum"
           value={hum === null ? null : hum.toFixed(1)}
