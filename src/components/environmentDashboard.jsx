@@ -26,8 +26,8 @@ const TOOLTIP_STYLE = {
   borderRadius: 0,
   backgroundColor: "rgba(12, 12, 14, 0.96)",
   color: "#f5f5f5",
-  border: "1px solid rgba(225, 29, 46, 0.55)",
-  boxShadow: "0 0 12px rgba(225, 29, 46, 0.25)",
+  border: "1px solid rgba(var(--accent-rgb), 0.55)",
+  boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.25)",
 };
 
 export default function EnvironmentDashboard({
@@ -111,7 +111,7 @@ export default function EnvironmentDashboard({
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
-                    stroke="rgba(225, 29, 46, 0.14)"
+                    stroke="rgba(var(--accent-rgb), 0.14)"
                   />
                   <XAxis
                     dataKey="time"

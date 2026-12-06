@@ -144,24 +144,20 @@ function AppContent() {
     humHistory,
     gasHistory,
     pmHistory,
+    pzemHistory,
+    alertLogs,
+    acknowledgeAlerts,
+    deleteAlertLog,
+    clearAlertLogs,
     systemInfo,
     toggleLED,
     toggleMQTTConnection,
   } = useMqtt();
 
-  const displaySensorData = useMemo(() => {
-    if (!hasWokwiResponded) {
-      return {
-        dht22: { temp: "N/A", humidity: "N/A" },
-        pir: { detected: false },
-        ultrasonic: { distance: "N/A" },
-        mq2: { ppm: "N/A", status: "OFFLINE" },
-        outdoorPm: { pm25: "N/A", pm10: "N/A" },
-        rooms: roomClimate,
-      };
-    }
-    return { ...sensorData, rooms: roomClimate };
-  }, [hasWokwiResponded, sensorData, roomClimate]);
+  const displaySensorData = useMemo(
+    () => ({ ...sensorData, rooms: roomClimate }),
+    [sensorData, roomClimate]
+  );
 
   const detailRoom = useMemo(
     () => MONITORED_ROOMS.find((r) => r.id === roomDetailId),
@@ -195,7 +191,7 @@ function AppContent() {
         <MonitorPage
           sensorData={displaySensorData}
           gasHistory={hasWokwiResponded ? gasHistory : []}
-          pmHistory={hasWokwiResponded ? pmHistory : []}
+          pmHistory={displaySensorData.outdoorPm?.hasData ? pmHistory : []}
           connected={isConnected && hasWokwiResponded}
           mqtt={{
             broker,
@@ -250,13 +246,8 @@ function AppContent() {
             {navTab === "network" ? (
               <NetworkConfigPage />
             ) : navTab === "cctv" ? (
-              /* หน้า NVR — รีโมทดูกล้อง CCTV แบบตาราง (กล้องโมเดล + กล้อง IP เพิ่มเติม) */
-              <NvrPage
-                leds={leds}
-                sensorData={displaySensorData}
-                isDay={isDay}
-                twinConnected={isConnected && hasWokwiResponded}
-              />
+              /* หน้า NVR — ดูกล้องหน้าบ้าน/หลังบ้าน (cam1/cam2) */
+              <NvrPage />
             ) : navTab === "analytics" ? (
               /* หน้า Analytics Dashboard — info graphic ละเอียด + Alert Log + Audit Log */
               <AnalyticsPage
@@ -264,13 +255,18 @@ function AppContent() {
                 tempHistory={hasWokwiResponded ? tempHistory : []}
                 humHistory={hasWokwiResponded ? humHistory : []}
                 gasHistory={hasWokwiResponded ? gasHistory : []}
-                pmHistory={hasWokwiResponded ? pmHistory : []}
+                pmHistory={displaySensorData.outdoorPm?.hasData ? pmHistory : []}
+                pzemHistory={displaySensorData.pzem?.hasData ? pzemHistory : []}
+                alertLogs={alertLogs}
+                onAcknowledgeAlerts={acknowledgeAlerts}
+                onDeleteAlertLog={deleteAlertLog}
+                onClearAlertLogs={clearAlertLogs}
                 connected={isConnected && hasWokwiResponded}
                 leds={leds}
                 isDay={isDay}
               />
             ) : navTab === "energy" ? (
-              <EnergyPage />
+              <EnergyPage sensorData={displaySensorData} />
             ) : detailRoom ? (
               <>
                 {/* หน้ารายละเอียดห้องย่อย — Bedroom ใช้โมเดล Smart Room,
@@ -315,9 +311,9 @@ function AppContent() {
                     clipPath:
                       "polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)",
                     "&:hover": {
-                      boxShadow: "0 0 16px rgba(225, 29, 46, 0.45)",
+                      boxShadow: "0 0 16px rgba(var(--accent-rgb), 0.45)",
                       borderColor: "primary.light",
-                      backgroundColor: "rgba(225, 29, 46, 0.12)",
+                      backgroundColor: "rgba(var(--accent-rgb), 0.12)",
                     },
                   }}
                 >
@@ -335,9 +331,13 @@ function AppContent() {
                   }}
                 >
                   <AlertLogPanel
+                    logs={alertLogs}
                     sensorData={displaySensorData}
                     leds={leds}
                     isDay={isDay}
+                    onAcknowledge={acknowledgeAlerts}
+                    onDelete={deleteAlertLog}
+                    onClear={clearAlertLogs}
                   />
                 </Box>
 
@@ -385,7 +385,12 @@ function AppContent() {
                 tempHistory={hasWokwiResponded ? tempHistory : []}
                 humHistory={hasWokwiResponded ? humHistory : []}
                 gasHistory={hasWokwiResponded ? gasHistory : []}
-                pmHistory={hasWokwiResponded ? pmHistory : []}
+                pmHistory={displaySensorData.outdoorPm?.hasData ? pmHistory : []}
+                pzemHistory={displaySensorData.pzem?.hasData ? pzemHistory : []}
+                alertLogs={alertLogs}
+                onAcknowledgeAlerts={acknowledgeAlerts}
+                onDeleteAlertLog={deleteAlertLog}
+                onClearAlertLogs={clearAlertLogs}
                 autoRotate={autoRotate}
                 isDay={isDay}
                 skyProgress={skyProgress}

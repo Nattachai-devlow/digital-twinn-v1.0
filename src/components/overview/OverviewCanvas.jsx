@@ -205,6 +205,7 @@ export default function OverviewCanvas({
   humHistory = [],
   gasHistory = [],
   pmHistory = [],
+  pzemHistory = [],
   autoRotate = false,
   isDay = true,
   skyProgress = 0.42,
@@ -213,6 +214,9 @@ export default function OverviewCanvas({
   cctvConnected = false,
   connected = false,
   alertLogs,
+  onAcknowledgeAlerts,
+  onDeleteAlertLog,
+  onClearAlertLogs,
 }) {
   const [selectedId, setSelectedId] = useState("master");
   const [cctvId, setCctvId] = useState(null);
@@ -297,7 +301,7 @@ export default function OverviewCanvas({
       >
         <RoomLegend selectedId={selectedId} onSelect={handleSelect} />
         <OutdoorPmCard pmHistory={pmHistory} connected={connected} />
-        <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} />
+        <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} onAcknowledge={onAcknowledgeAlerts} onDelete={onDeleteAlertLog} onClear={onClearAlertLogs} />
       </Box>
 
       <Box
@@ -323,7 +327,11 @@ export default function OverviewCanvas({
           tempHistory={tempHistory}
           humHistory={humHistory}
         />
-        <EnergyMiniCard onOpenEnergy={onOpenEnergy} />
+        <EnergyMiniCard
+          onOpenEnergy={onOpenEnergy}
+          pzem={sensorData?.pzem}
+          pzemHistory={pzemHistory}
+        />
       </Box>
 
       {selectedRoom && (

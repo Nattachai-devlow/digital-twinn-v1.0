@@ -51,16 +51,15 @@ export default function ConnectionStatusCard({
               color={isConnected ? "primary" : "action"}
               sx={
                 isConnected
-                  ? { filter: "drop-shadow(0 0 4px rgba(255, 77, 90, 0.6))" }
+                  ? {
+                      filter:
+                        "drop-shadow(0 0 4px rgba(var(--accent-light-rgb), 0.6))",
+                    }
                   : undefined
               }
             />
-            <Typography
-              variant="body2"
-              fontWeight="bold"
-              letterSpacing="0.5px"
-            >
-              MQTT BROKER
+            <Typography variant="body2" fontWeight="bold" letterSpacing="0.5px">
+              Broker Server
             </Typography>
           </Box>
 
@@ -85,7 +84,7 @@ export default function ConnectionStatusCard({
 
         <Divider />
 
-        {/* แถวที่ 2: ESP32 (Wokwi) */}
+        {/* แถวที่ 2: Client */}
         <Stack
           direction="row"
           justifyContent="space-between"
@@ -101,12 +100,8 @@ export default function ConnectionStatusCard({
                   : undefined
               }
             />
-            <Typography
-              variant="body2"
-              fontWeight="bold"
-              letterSpacing="0.5px"
-            >
-              ESP32 / WOKWI
+            <Typography variant="body2" fontWeight="bold" letterSpacing="0.5px">
+              Client
             </Typography>
           </Box>
 

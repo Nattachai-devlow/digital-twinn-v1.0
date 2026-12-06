@@ -136,9 +136,11 @@ export default function EnergyCard({
               >
                 {value}
               </Typography>
-              <Typography noWrap sx={{ fontSize: 8.5, fontWeight: 800, color: "#a3a3a3" }}>
-                {unit}
-              </Typography>
+              {value === "No data" ? null : (
+                <Typography noWrap sx={{ fontSize: 8.5, fontWeight: 800, color: "#a3a3a3" }}>
+                  {unit}
+                </Typography>
+              )}
             </Stack>
           </Box>
           <Box
@@ -218,7 +220,7 @@ export default function EnergyCard({
                 sx={{ fontSize: 10.5, fontWeight: 800, color: "#f5f5f5" }}
               >
                 {metric.value}
-                {metric.unit ? (
+                {metric.unit && metric.value !== "No data" ? (
                   <Typography
                     component="span"
                     sx={{ fontSize: 7.5, ml: 0.25, color: "#a3a3a3" }}

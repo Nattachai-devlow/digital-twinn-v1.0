@@ -31,6 +31,9 @@ import {
 } from "recharts";
 
 import MqttControlPanel from "../ui/MqttControlPanel";
+import VideocamIcon from "@mui/icons-material/Videocam";
+import VideocamOffIcon from "@mui/icons-material/VideocamOff";
+import { DEFAULT_STREAM_CAMS, STREAM_CAMS_STORAGE_KEY } from "../../config/cctvConfig";
 
 const TEMP_COLOR = "#ff4d5a";
 const HUM_COLOR = "#38bdf8";
@@ -43,8 +46,8 @@ const TOOLTIP_STYLE = {
   borderRadius: 0,
   backgroundColor: "rgba(12, 12, 14, 0.96)",
   color: "#f5f5f5",
-  border: "1px solid rgba(225, 29, 46, 0.55)",
-  boxShadow: "0 0 12px rgba(225, 29, 46, 0.25)",
+  border: "1px solid rgba(var(--accent-rgb), 0.55)",
+  boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.25)",
 };
 
 const clockFmt = new Intl.DateTimeFormat("th-TH", {
@@ -214,11 +217,11 @@ function PmTrendCard({ data, pm25, pm10 }) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            border: "1px dashed rgba(225,29,46,0.25)",
+            border: "1px dashed rgba(var(--accent-rgb),0.25)",
           }}
         >
           <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10 }}>
-            NO PM SENSOR • home/sensor/pm25 , home/sensor/pm10
+            No data
           </Typography>
         </Box>
       ) : (
@@ -247,14 +250,26 @@ function PmTrendCard({ data, pm25, pm10 }) {
       )}
       <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
         <Typography variant="caption" sx={{ fontSize: 9, color: PM25_COLOR }}>
-          PM2.5 {pm25 === null ? "--" : pm25}
+          PM2.5 {pm25 === null ? "No data" : pm25}
         </Typography>
         <Typography variant="caption" sx={{ fontSize: 9, color: PM10_COLOR }}>
-          PM10 {pm10 === null ? "--" : pm10}
+          PM10 {pm10 === null ? "No data" : pm10}
         </Typography>
       </Stack>
     </Paper>
   );
+}
+
+function loadStreamCams() {
+  try {
+    const raw = localStorage.getItem(STREAM_CAMS_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(arr) && arr.length) {
+      const byId = new Map(arr.map((c) => [c.id, c]));
+      return DEFAULT_STREAM_CAMS.map((d) => ({ ...d, ...(byId.get(d.id) || {}) }));
+    }
+  } catch {}
+  return DEFAULT_STREAM_CAMS;
 }
 
 export default function MonitorPage({
@@ -267,11 +282,19 @@ export default function MonitorPage({
 }) {
   const [showConfig, setShowConfig] = useState(false);
   const [clock, setClock] = useState(() => clockFmt.format(new Date()));
+  const [cams, setCams] = useState(loadStreamCams);
+  const [selectedCamId, setSelectedCamId] = useState(() => loadStreamCams()[0]?.id || "stream-cam1");
 
   useEffect(() => {
     const id = setInterval(() => setClock(clockFmt.format(new Date())), 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem(STREAM_CAMS_STORAGE_KEY, JSON.stringify(cams));
+  }, [cams]);
+
+  const selectedCam = cams.find((c) => c.id === selectedCamId) || cams[0];
 
   const rooms = useMemo(() => sensorData?.rooms || {}, [sensorData]);
   const temp = averageRoomValue(rooms, "temp");
@@ -282,12 +305,14 @@ export default function MonitorPage({
 
   const pmRows = useMemo(
     () =>
-      pmHistory.map((h) => ({
-        time: h.time || "--:--",
-        pm25: toNum(h.pm25 ?? h.value),
-        pm10: toNum(h.pm10),
-      })),
-    [pmHistory]
+      sensorData?.outdoorPm?.hasData
+        ? pmHistory.map((h) => ({
+            time: h.time || "--:--",
+            pm25: toNum(h.pm25 ?? h.value),
+            pm10: toNum(h.pm10),
+          }))
+        : [],
+    [pmHistory, sensorData?.outdoorPm?.hasData]
   );
   const pm25 = useMemo(() => {
     for (let i = pmRows.length - 1; i >= 0; i -= 1) {
@@ -359,7 +384,7 @@ export default function MonitorPage({
                 onClick={onExit}
                 sx={{
                   color: "primary.light",
-                  border: "1px solid rgba(225,29,46,0.5)",
+                  border: "1px solid rgba(var(--accent-rgb),0.5)",
                   borderRadius: 0,
                 }}
               >
@@ -405,7 +430,7 @@ export default function MonitorPage({
         <Kpi
           icon={<AirIcon sx={{ fontSize: 16 }} />}
           label="PM2.5 OUTDOOR"
-          value={pm25 === null ? "--" : pm25}
+          value={pm25 === null ? "No data" : pm25}
           unit="µg/m³"
           color={PM25_COLOR}
           sub="home/sensor/pm25"
@@ -413,7 +438,7 @@ export default function MonitorPage({
         <Kpi
           icon={<AirIcon sx={{ fontSize: 16 }} />}
           label="PM10 OUTDOOR"
-          value={pm10 === null ? "--" : pm10}
+          value={pm10 === null ? "No data" : pm10}
           unit="µg/m³"
           color={PM10_COLOR}
           sub="home/sensor/pm10"
@@ -428,11 +453,11 @@ export default function MonitorPage({
       </Box>
 
       <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-        <Divider sx={{ flexGrow: 1, borderColor: "rgba(225,29,46,0.25)" }} />
+        <Divider sx={{ flexGrow: 1, borderColor: "rgba(var(--accent-rgb),0.25)" }} />
         <Typography variant="caption" className="hud-title" sx={{ fontSize: 11 }}>
           TELEMETRY TRENDS
         </Typography>
-        <Divider sx={{ flexGrow: 1, borderColor: "rgba(225,29,46,0.25)" }} />
+        <Divider sx={{ flexGrow: 1, borderColor: "rgba(var(--accent-rgb),0.25)" }} />
       </Stack>
 
       <Box
@@ -473,6 +498,129 @@ export default function MonitorPage({
           value={gas === null ? null : gas.toFixed(0)}
         />
         <PmTrendCard data={pmRows} pm25={pm25} pm10={pm10} />
+      </Box>
+
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 2, mb: 1 }}>
+        <Divider sx={{ flexGrow: 1, borderColor: "rgba(var(--accent-rgb),0.25)" }} />
+        <Typography variant="caption" className="hud-title" sx={{ fontSize: 11 }}>
+          CCTV LIVE STREAMS
+        </Typography>
+        <Divider sx={{ flexGrow: 1, borderColor: "rgba(var(--accent-rgb),0.25)" }} />
+      </Stack>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "280px minmax(0, 1fr)" },
+          gap: 1.5,
+          mb: 2,
+        }}
+      >
+        <Paper className="hud-frame hud-sweep" elevation={0} sx={{ p: 1.25, borderRadius: 0 }}>
+          <div className="sweep-line" />
+          <Typography variant="caption" className="hud-title" sx={{ fontSize: 11, mb: 1, display: "flex" }}>
+            CAMERA LIST
+          </Typography>
+          <Stack spacing={0.75}>
+            {cams.map((cam) => {
+              const active = cam.id === selectedCam?.id;
+              return (
+                <Box
+                  key={cam.id}
+                  onClick={() => setSelectedCamId(cam.id)}
+                  sx={{
+                    px: 1,
+                    py: 0.9,
+                    cursor: "pointer",
+                    border: "1px solid",
+                    borderColor: active ? "primary.main" : "rgba(255,255,255,0.12)",
+                    backgroundColor: active ? "rgba(var(--accent-rgb), 0.12)" : "rgba(255,255,255,0.02)",
+                  }}
+                >
+                  <Stack direction="row" alignItems="center" spacing={0.75}>
+                    <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                      <Typography sx={{ fontSize: 10, fontWeight: 800, color: active ? "primary.light" : "#f5f5f5" }} noWrap>
+                        {cam.name}
+                      </Typography>
+                      <Typography sx={{ fontSize: 9, color: "text.secondary", fontFamily: "ui-monospace, Consolas, monospace" }} noWrap>
+                        {cam.url}
+                      </Typography>
+                    </Box>
+                    <Chip
+                      label={cam.enabled ? "ON" : "OFF"}
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCams((prev) => prev.map((c) => (c.id === cam.id ? { ...c, enabled: !c.enabled } : c)));
+                      }}
+                      sx={{
+                        height: 18,
+                        fontSize: 9,
+                        fontWeight: 800,
+                        color: cam.enabled ? "#0a0a0a" : "text.secondary",
+                        backgroundColor: cam.enabled ? "#10b981" : "rgba(255,255,255,0.06)",
+                      }}
+                    />
+                  </Stack>
+                </Box>
+              );
+            })}
+          </Stack>
+          <Typography variant="caption" sx={{ mt: 1, display: "block", color: "text.secondary", fontSize: 9, lineHeight: 1.5 }}>
+            หน้าบ้าน = cam1, หลังบ้าน = cam2 (แสดงภาพอัตโนมัติ).
+          </Typography>
+        </Paper>
+
+        <Paper className="hud-frame hud-sweep" elevation={0} sx={{ borderRadius: 0, overflow: "hidden" }}>
+          <div className="sweep-line" />
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            sx={{ px: 1.25, py: 0.75, borderBottom: "1px solid rgba(var(--accent-rgb),0.25)" }}
+          >
+            <VideocamIcon sx={{ fontSize: 16, color: selectedCam?.enabled ? "primary.light" : "text.disabled" }} />
+            <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.8px", flexGrow: 1 }} noWrap>
+              {selectedCam?.name || "CAMERA"}
+            </Typography>
+            <Typography sx={{ fontSize: 9, color: "text.secondary", fontFamily: "ui-monospace, Consolas, monospace" }} noWrap>
+              {selectedCam?.url}
+            </Typography>
+            <Chip
+              label={selectedCam?.enabled ? "LIVE" : "OFFLINE"}
+              size="small"
+              sx={{
+                height: 18,
+                fontSize: 9,
+                fontWeight: 800,
+                color: "#fff",
+                backgroundColor: selectedCam?.enabled ? "var(--accent)" : "#4b5563",
+              }}
+            />
+          </Stack>
+          <Box sx={{ position: "relative", width: "100%", aspectRatio: "16 / 9", backgroundColor: "#050505" }}>
+            {selectedCam?.enabled ? (
+              <Box
+                component="iframe"
+                title={selectedCam.name}
+                src={selectedCam.url}
+                sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, backgroundColor: "#000" }}
+                allow="autoplay; fullscreen"
+              />
+            ) : (
+              <Stack
+                alignItems="center"
+                justifyContent="center"
+                spacing={1}
+                sx={{ position: "absolute", inset: 0, color: "text.secondary" }}
+              >
+                <VideocamOffIcon sx={{ fontSize: 36, color: "#6b7280" }} />
+                <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "1px" }}>STREAM DISABLED</Typography>
+                <Typography sx={{ fontSize: 9, fontFamily: "ui-monospace, Consolas, monospace" }}>{selectedCam?.url}</Typography>
+              </Stack>
+            )}
+          </Box>
+        </Paper>
       </Box>
 
       {showConfig && mqtt && (

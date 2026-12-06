@@ -77,7 +77,7 @@ export default function MqttControlPanel({
               sx={{
                 fontSize: 28,
                 display: "flex",
-                filter: "drop-shadow(0 0 6px rgba(255, 77, 90, 0.55))",
+                filter: "drop-shadow(0 0 6px rgba(var(--accent-light-rgb), 0.55))",
               }}
             />
             <Typography

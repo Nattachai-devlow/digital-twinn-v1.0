@@ -38,8 +38,8 @@ const TOOLTIP_STYLE = {
   borderRadius: 0,
   backgroundColor: "rgba(12, 12, 14, 0.96)",
   color: "#f5f5f5",
-  border: "1px solid rgba(225, 29, 46, 0.55)",
-  boxShadow: "0 0 12px rgba(225, 29, 46, 0.25)",
+  border: "1px solid rgba(var(--accent-rgb), 0.55)",
+  boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.25)",
 };
 
 const DEVICE_ICONS = {
@@ -397,9 +397,9 @@ export default function RoomInfoGraphic({
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
-              backgroundColor: "rgba(225, 29, 46, 0.18)",
-              border: "1px solid rgba(225, 29, 46, 0.55)",
-              boxShadow: "0 0 12px rgba(225, 29, 46, 0.25)",
+              backgroundColor: "rgba(var(--accent-rgb), 0.18)",
+              border: "1px solid rgba(var(--accent-rgb), 0.55)",
+              boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.25)",
             }}
           >
             {ROOM_ICONS[room.type]}
@@ -429,7 +429,7 @@ export default function RoomInfoGraphic({
             variant="caption"
             fontWeight="bold"
             letterSpacing="1px"
-            sx={{ color: online ? "#ff4d5a" : "#a3a3a3", fontSize: 10 }}
+            sx={{ color: online ? "var(--accent-light)" : "#a3a3a3", fontSize: 10 }}
           >
             {online ? "LIVE TELEMETRY" : "SENSOR STANDBY"}
           </Typography>
@@ -444,9 +444,9 @@ export default function RoomInfoGraphic({
             width: "100%",
             height: 158,
             mt: 1.25,
-            border: "1px solid rgba(225, 29, 46, 0.35)",
+            border: "1px solid rgba(var(--accent-rgb), 0.35)",
             background:
-              "radial-gradient(circle at 50% 35%, rgba(225,29,46,0.09), #09090b 72%)",
+              "radial-gradient(circle at 50% 35%, rgba(var(--accent-rgb),0.09), #09090b 72%)",
             overflow: "hidden",
             pointerEvents: "none",
             animation: "fade-in-up 0.35s ease-out",

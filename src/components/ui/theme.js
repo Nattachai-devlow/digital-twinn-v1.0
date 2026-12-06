@@ -2,6 +2,7 @@
 // Gaming HUD theme: ดำแดง Escapium + Neon glow + Tech corners
 import { createTheme } from "@mui/material/styles";
 
+// Keep in sync with ACCENT_THEMES in src/context/SettingsContext.jsx
 const ACCENT_PRESETS = {
   red: {
     main: "#e11d2e",
@@ -9,29 +10,29 @@ const ACCENT_PRESETS = {
     dark: "#8b0f1c",
     rgb: "225, 29, 46",
   },
-  cyan: {
-    main: "#06b6d4",
-    light: "#22d3ee",
-    dark: "#0e7490",
-    rgb: "6, 182, 212",
+  orange: {
+    main: "#ea580c",
+    light: "#fb923c",
+    dark: "#9a3412",
+    rgb: "234, 88, 12",
   },
-  emerald: {
+  green: {
     main: "#10b981",
     light: "#34d399",
-    dark: "#047857",
+    dark: "#065f46",
     rgb: "16, 185, 129",
   },
-  amber: {
-    main: "#f59e0b",
-    light: "#fbbf24",
-    dark: "#b45309",
-    rgb: "245, 158, 11",
+  mono: {
+    main: "#e4e4e7",
+    light: "#ffffff",
+    dark: "#71717a",
+    rgb: "228, 228, 231",
   },
   purple: {
-    main: "#a855f7",
+    main: "#9333ea",
     light: "#c084fc",
-    dark: "#7e22ce",
-    rgb: "168, 85, 247",
+    dark: "#581c87",
+    rgb: "147, 51, 234",
   },
 };
 
@@ -62,9 +63,9 @@ export const createAppTheme = (accentId = "red") => {
         dark: ESC.redDark,
       },
       secondary: {
-        main: "#ff2d2d",
-        light: "#ff6b6b",
-        dark: "#a30d18",
+        main: ESC.redLight,
+        light: accent.light,
+        dark: accent.dark,
       },
       warning: {
         main: "#f59e0b",

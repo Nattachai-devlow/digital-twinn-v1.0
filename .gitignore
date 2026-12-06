@@ -14,11 +14,13 @@
 # misc
 .DS_Store
 
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env-xample
+# Environment files (may contain secrets)
+.env
+.env.*
+*.env
+# Keep the public template files
+!.env-xample
+!.env.example
 
 npm-debug.log*
 yarn-debug.log*

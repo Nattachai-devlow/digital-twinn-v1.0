@@ -26,25 +26,36 @@ function roundTo(value, digits) {
   return Math.round(value * factor) / factor;
 }
 
+function finiteOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function normalizeField(raw, limit) {
+  const n = finiteOrNull(raw);
+  return n === null ? null : roundTo(clamp(n, limit.min, limit.max), limit.digits);
+}
+
 export function normalizePzemReading(input = {}) {
-  const voltage = roundTo(clamp(Number(input.voltage ?? 220), 80, 260), 1);
-  const current = roundTo(clamp(Number(input.current ?? 0), 0, 10), 3);
-  const powerFactor = roundTo(
-    clamp(Number(input.powerFactor ?? input.pf ?? 0.97), 0, 1),
-    2
+  const voltage = normalizeField(input.voltage, PZEM_LIMITS.voltage);
+  const current = normalizeField(input.current, PZEM_LIMITS.current);
+  const powerFactor = normalizeField(
+    input.powerFactor ?? input.pf,
+    PZEM_LIMITS.powerFactor
   );
-  const rawPower = Number(input.power);
-  const power = roundTo(
-    Number.isFinite(rawPower)
-      ? clamp(rawPower, 0, 2300)
-      : clamp(voltage * current * powerFactor, 0, 2300),
-    1
+  const rawPower = finiteOrNull(input.power);
+  const power =
+    rawPower !== null
+      ? normalizeField(rawPower, PZEM_LIMITS.power)
+      : voltage !== null && current !== null && powerFactor !== null
+        ? normalizeField(voltage * current * powerFactor, PZEM_LIMITS.power)
+        : null;
+  const energy = normalizeField(
+    input.energy ?? input.energyKwh,
+    PZEM_LIMITS.energy
   );
-  const energy = roundTo(
-    clamp(Number(input.energy ?? input.energyKwh ?? 0), 0, 9999.99),
-    3
-  );
-  const frequency = roundTo(clamp(Number(input.frequency ?? 50), 45, 65), 1);
+  const frequency = normalizeField(input.frequency, PZEM_LIMITS.frequency);
 
   return { voltage, current, power, energy, frequency, powerFactor };
 }
@@ -68,44 +79,40 @@ function buildDevices() {
 }
 
 export function getEnergySnapshot(input) {
-  const pzem = normalizePzemReading(
-    input || {
-      voltage: 220.4,
-      current: 3.18,
-      power: 682.7,
-      energy: 18.632,
-      frequency: 50,
-      powerFactor: 0.97,
-    }
-  );
+  const hasData = Boolean(input?.hasData);
+  const pzem = hasData
+    ? normalizePzemReading(input || {})
+    : normalizePzemReading({});
+  const syncedAt =
+    hasData && input?.lastUpdate
+      ? new Date(input.lastUpdate).toLocaleTimeString("th-TH", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      : null;
 
   return {
-    source: "PZEM-004T v3 / TEMPLATE",
-    syncedAt: "12:04:36",
+    source: "PZEM-004T v3",
+    syncedAt,
+    hasData,
     ctRating: 10,
     pzem,
     devices: buildDevices(),
   };
 }
 
-export function buildEnergySeries(snapshot, count = 18) {
-  const basePower = snapshot?.pzem?.power || 682.7;
-  const now = Date.now();
-  return Array.from({ length: count }, (_, index) => {
-    const step = count - index;
-    const date = new Date(now - step * 60000);
-    const time = `${String(date.getHours()).padStart(2, "0")}:${String(
-      date.getMinutes()
-    ).padStart(2, "0")}`;
-    const wave = Math.sin(index * 0.62) * 24 + Math.sin(index * 0.21) * 13;
-    return {
-      time,
-      ac: roundTo(Math.max(0, basePower + wave), 1),
-    };
-  });
+export function buildEnergySeries(pzemHistory, count = 18) {
+  const rows = (pzemHistory || [])
+    .map((row) => ({
+      time: row.time,
+      ac: finiteOrNull(row.value),
+    }))
+    .filter((row) => row.ac !== null);
+  return rows.slice(-count);
 }
 
 export function formatNumber(value, digits = 1) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric.toFixed(digits) : "--";
+  const numeric = finiteOrNull(value);
+  return numeric === null ? "No data" : numeric.toFixed(digits);
 }

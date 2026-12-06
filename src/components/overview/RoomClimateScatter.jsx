@@ -87,7 +87,7 @@ function RoomPoint(props) {
   const { cx, cy, showLabel, compact = false } = props;
   const datum = props.payload || props;
   if (cx == null || cy == null) return null;
-  const color = datum.color || "#e11d2e";
+  const color = datum.color || "var(--accent)";
   const label = datum.name || "";
   return (
     <g style={{ cursor: "pointer", pointerEvents: "auto" }}>
@@ -487,11 +487,11 @@ export default function RoomClimateScatter({ sensorData }) {
                 sx={{
                   p: 0.3,
                   color: "primary.light",
-                  border: "1px solid rgba(225, 29, 46, 0.5)",
-                  backgroundColor: "rgba(225, 29, 46, 0.12)",
+                  border: "1px solid rgba(var(--accent-rgb), 0.5)",
+                  backgroundColor: "rgba(var(--accent-rgb), 0.12)",
                   "&:hover": {
-                    backgroundColor: "rgba(225, 29, 46, 0.28)",
-                    boxShadow: "0 0 14px rgba(225, 29, 46, 0.5)",
+                    backgroundColor: "rgba(var(--accent-rgb), 0.28)",
+                    boxShadow: "0 0 14px rgba(var(--accent-rgb), 0.5)",
                   },
                 }}
               >
@@ -536,7 +536,7 @@ export default function RoomClimateScatter({ sensorData }) {
                 flexDirection: "column",
                 overflow: "hidden",
                 boxShadow:
-                  "0 24px 70px rgba(0,0,0,0.8), 0 0 34px rgba(225,29,46,0.22)",
+                  "0 24px 70px rgba(0,0,0,0.8), 0 0 34px rgba(var(--accent-rgb),0.22)",
               }}
             >
               <div className="sweep-line" />
@@ -548,7 +548,7 @@ export default function RoomClimateScatter({ sensorData }) {
                 sx={{
                   px: 2,
                   py: 1.25,
-                  borderBottom: "1px solid rgba(225, 29, 46, 0.25)",
+                  borderBottom: "1px solid rgba(var(--accent-rgb), 0.25)",
                   flexShrink: 0,
                 }}
               >
@@ -574,10 +574,10 @@ export default function RoomClimateScatter({ sensorData }) {
                     onClick={() => setExpanded(false)}
                     sx={{
                       color: "primary.light",
-                      border: "1px solid rgba(225, 29, 46, 0.5)",
+                      border: "1px solid rgba(var(--accent-rgb), 0.5)",
                       "&:hover": {
-                        backgroundColor: "rgba(225, 29, 46, 0.28)",
-                        boxShadow: "0 0 14px rgba(225, 29, 46, 0.5)",
+                        backgroundColor: "rgba(var(--accent-rgb), 0.28)",
+                        boxShadow: "0 0 14px rgba(var(--accent-rgb), 0.5)",
                       },
                     }}
                   >
@@ -622,7 +622,7 @@ export default function RoomClimateScatter({ sensorData }) {
                     overflowY: "auto",
                     p: 1.5,
                     borderTop: {
-                      xs: "1px solid rgba(225,29,46,0.25)",
+                      xs: "1px solid rgba(var(--accent-rgb),0.25)",
                       md: "none",
                     },
                   }}

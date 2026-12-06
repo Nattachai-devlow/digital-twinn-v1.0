@@ -53,6 +53,7 @@ import {
 import { ROOM_ICONS } from "../overview/roomIcons";
 import MiniRoomPreview from "../overview/MiniRoomPreview";
 import AlertLogPanel from "../overview/AlertLogPanel";
+import { PmTrendPanel } from "../overview/OutdoorPmCard";
 import AuditLogPanel from "./AuditLogPanel";
 import EnergyDiagram from "../energy/EnergyDiagram";
 import {
@@ -67,8 +68,6 @@ import { useSettings } from "../../context/SettingsContext";
 const TEMP_COLOR = "#ff4d5a";
 const HUM_COLOR = "#38bdf8";
 const GAS_COLOR = "#f59e0b";
-const PM25_COLOR = "#f59e0b";
-const PM10_COLOR = "#38bdf8";
 const OK_COLOR = "#10b981";
 const ALERT_COLOR = "#ef4444";
 const WARN_COLOR = "#f59e0b";
@@ -83,8 +82,8 @@ const TOOLTIP_STYLE = {
   borderRadius: 0,
   backgroundColor: "rgba(12, 12, 14, 0.96)",
   color: "#f5f5f5",
-  border: "1px solid rgba(225, 29, 46, 0.55)",
-  boxShadow: "0 0 12px rgba(225, 29, 46, 0.25)",
+  border: "1px solid rgba(var(--accent-rgb), 0.55)",
+  boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.25)",
 };
 
 function withAlpha(hex, alpha) {
@@ -214,19 +213,25 @@ function EnergyMetric({ label, value, unit, color }) {
           whiteSpace: "nowrap",
         }}
       >
-        {value}{" "}
-        <Box component="span" sx={{ fontSize: 8, color: "text.secondary" }}>
-          {unit}
-        </Box>
+        {value}
+        {value === "No data" ? null : (
+          <Box component="span" sx={{ fontSize: 8, color: "text.secondary" }}>
+            {" "}
+            {unit}
+          </Box>
+        )}
       </Typography>
     </Box>
   );
 }
 
-function EnergyPanel() {
+function EnergyPanel({ sensorData, pzemHistory = [] }) {
   const { t } = useSettings();
-  const snapshot = useMemo(() => getEnergySnapshot(), []);
-  const series = useMemo(() => buildEnergySeries(snapshot, 14), [snapshot]);
+  const snapshot = useMemo(
+    () => getEnergySnapshot(sensorData?.pzem),
+    [sensorData?.pzem]
+  );
+  const series = useMemo(() => buildEnergySeries(pzemHistory, 14), [pzemHistory]);
   const pzem = snapshot.pzem;
 
   return (
@@ -252,15 +257,21 @@ function EnergyPanel() {
           {t("energyFlow")} · PZEM AC
         </Typography>
         <Chip
-          label="LIVE"
+          label={snapshot.hasData ? "LIVE" : "NO DATA"}
           size="small"
           sx={{
             height: 18,
             fontSize: 8,
             fontWeight: 800,
-            color: OK_COLOR,
-            backgroundColor: withAlpha(OK_COLOR, 0.12),
-            border: `1px solid ${withAlpha(OK_COLOR, 0.4)}`,
+            color: snapshot.hasData ? OK_COLOR : "#a3a3a3",
+            backgroundColor: withAlpha(
+              snapshot.hasData ? OK_COLOR : "#a3a3a3",
+              0.12
+            ),
+            border: `1px solid ${withAlpha(
+              snapshot.hasData ? OK_COLOR : "#a3a3a3",
+              0.4
+            )}`,
           }}
         />
       </Stack>
@@ -316,6 +327,22 @@ function EnergyPanel() {
             />
           </Box>
           <Box sx={{ flex: 1, minHeight: 0 }}>
+            {!series.length ? (
+              <Box
+                sx={{
+                  width: "100%",
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#a3a3a3",
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                No data
+              </Box>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={series}
@@ -373,6 +400,7 @@ function EnergyPanel() {
                 />
               </AreaChart>
             </ResponsiveContainer>
+            )}
           </Box>
         </Stack>
       </Box>
@@ -613,39 +641,6 @@ const toNum = (v) => {
 const mean = (arr) =>
   arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
 
-function synthSeries(base, amp, seed, count = 20) {
-  const out = [];
-  const now = Date.now();
-  for (let i = count - 1; i >= 0; i -= 1) {
-    const d = new Date(now - i * 60000);
-    const label = `${String(d.getHours()).padStart(2, "0")}:${String(
-      d.getMinutes(),
-    ).padStart(2, "0")}`;
-    const wave =
-      Math.sin((i + seed) * 0.65) * amp +
-      Math.sin((i + seed) * 0.21) * amp * 0.6;
-    out.push({ time: label, value: +(base + wave).toFixed(1) });
-  }
-  return out;
-}
-
-function offsetSeries(history, offset) {
-  return (history || [])
-    .map((h) => {
-      const v = toNum(h.value);
-      if (v === null) return null;
-      return { time: h.time, value: +(v + offset).toFixed(1) };
-    })
-    .filter(Boolean);
-}
-
-function roomSeries(history, offset, base, amp, seed) {
-  if (Array.isArray(history) && history.length >= 2) {
-    return offsetSeries(history, offset);
-  }
-  return synthSeries(base, amp, seed, 18);
-}
-
 function tempStatus(v, [min, max]) {
   if (v === null) return { label: "NO DATA", color: "#a3a3a3" };
   if (v < min) return { label: "COOL", color: HUM_COLOR };
@@ -699,8 +694,8 @@ function SectionTitle({ icon, title, sub, action, index }) {
             alignItems: "center",
             justifyContent: "center",
             color: "primary.main",
-            backgroundColor: withAlpha("#e11d2e", 0.08),
-            border: `1px solid ${withAlpha("#e11d2e", 0.35)}`,
+            backgroundColor: "rgba(var(--accent-rgb), 0.08)",
+            border: "1px solid rgba(var(--accent-rgb), 0.35)",
           }}
         >
           {icon}
@@ -722,7 +717,7 @@ function SectionTitle({ icon, title, sub, action, index }) {
           {sub}
         </Typography>
       )}
-      <Divider sx={{ flexGrow: 1, borderColor: "rgba(225,29,46,0.25)" }} />
+      <Divider sx={{ flexGrow: 1, borderColor: "rgba(var(--accent-rgb),0.25)" }} />
       {action}
     </Stack>
   );
@@ -1225,6 +1220,7 @@ function TelemetryCard({
   metric,
   points,
   pmRows,
+  singleSeries,
   defaultRoomId,
   compact = false,
 }) {
@@ -1232,17 +1228,18 @@ function TelemetryCard({
     defaultRoomId || points[0]?.id || "master",
   );
   const isPm = metric === "pm25" || metric === "pm10";
+  const isSingle = Array.isArray(singleSeries);
   const room = points.find((p) => p.id === roomId) || points[0];
-  const data = isPm
-    ? pmRows
-        .map((h) => ({ time: h.time, value: h[metric] }))
-        .filter((d) => d.value !== null)
-    : room?.[`${metric}Series`] || [];
+  const data = isSingle
+    ? singleSeries
+    : isPm
+      ? pmRows
+          .map((h) => ({ time: h.time, value: h[metric] }))
+          .filter((d) => d.value !== null)
+      : room?.[`${metric}Series`] || [];
   const last = data.length ? data[data.length - 1].value : null;
   const digits = metric === "gas" || isPm ? 0 : 1;
-  const emptyText = isPm
-    ? "NO PM SENSOR • home/sensor/pm25 , home/sensor/pm10"
-    : "NO SENSOR IN THIS ROOM • SELECT ANOTHER ROOM";
+  const emptyText = isPm ? "No data" : "No data";
   const values = data
     .map((d) => Number(d.value))
     .filter((v) => Number.isFinite(v));
@@ -1308,7 +1305,20 @@ function TelemetryCard({
           useFlexGap
           sx={{ mb: 0.5 }}
         >
-          {isPm ? (
+          {isSingle ? (
+            <Chip
+              label="MQ-2 · WHOLE HOME"
+              size="small"
+              sx={{
+                height: 18,
+                fontSize: 8,
+                fontWeight: 800,
+                color: withAlpha(color, 0.95),
+                backgroundColor: withAlpha(color, 0.08),
+                border: `1px solid ${withAlpha(color, 0.4)}`,
+              }}
+            />
+          ) : isPm ? (
             <Chip
               label="OUTDOOR · ALL ROOMS"
               size="small"
@@ -1350,7 +1360,7 @@ function TelemetryCard({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              border: "1px dashed rgba(225,29,46,0.25)",
+              border: "1px dashed rgba(var(--accent-rgb),0.25)",
             }}
           >
             <Typography
@@ -1551,7 +1561,7 @@ function RoomCard({ p, selected, onSelect }) {
           p.color,
           selected ? 0.16 : 0.08,
         )} 0%, rgba(10,7,8,0.6) 70%)`,
-        "&:hover": { backgroundColor: "rgba(225,29,46,0.08)" },
+        "&:hover": { backgroundColor: "rgba(var(--accent-rgb),0.08)" },
       }}
     >
       <div className="sweep-line" />
@@ -2326,7 +2336,7 @@ function FloorPlanDrawing({ points }) {
           width={sheet.w}
           height={sheet.h}
           fill="none"
-          stroke="rgba(225,29,46,0.55)"
+          stroke="rgba(var(--accent-rgb),0.55)"
           strokeWidth={0.025}
         />
         <rect
@@ -2335,7 +2345,7 @@ function FloorPlanDrawing({ points }) {
           width={sheet.w - 0.24}
           height={sheet.h - 0.24}
           fill="none"
-          stroke="rgba(225,29,46,0.22)"
+          stroke="rgba(var(--accent-rgb),0.22)"
           strokeWidth={0.012}
         />
 
@@ -2747,7 +2757,7 @@ function FloorPlanDrawing({ points }) {
             width={6.3}
             height={4.4}
             fill="rgba(8,11,16,0.65)"
-            stroke="rgba(225,29,46,0.35)"
+            stroke="rgba(var(--accent-rgb),0.35)"
             strokeWidth={0.016}
           />
           <line
@@ -2755,7 +2765,7 @@ function FloorPlanDrawing({ points }) {
             y1={-3.22}
             x2={12.4}
             y2={-3.22}
-            stroke="rgba(225,29,46,0.3)"
+            stroke="rgba(var(--accent-rgb),0.3)"
             strokeWidth={0.014}
           />
           <line
@@ -2763,7 +2773,7 @@ function FloorPlanDrawing({ points }) {
             y1={-3.78}
             x2={9.35}
             y2={0.62}
-            stroke="rgba(225,29,46,0.2)"
+            stroke="rgba(var(--accent-rgb),0.2)"
             strokeWidth={0.012}
           />
           <line
@@ -2771,7 +2781,7 @@ function FloorPlanDrawing({ points }) {
             y1={-3.78}
             x2={11.2}
             y2={0.62}
-            stroke="rgba(225,29,46,0.2)"
+            stroke="rgba(var(--accent-rgb),0.2)"
             strokeWidth={0.012}
           />
           {[
@@ -2784,7 +2794,7 @@ function FloorPlanDrawing({ points }) {
               x={x}
               y={-3.46}
               textAnchor={anchor}
-              fill="rgba(225,29,46,0.95)"
+              fill="rgba(var(--accent-rgb),0.95)"
               fontSize={0.18}
               fontWeight={800}
               fontFamily="monospace"
@@ -2893,7 +2903,7 @@ function FloorPlanDrawing({ points }) {
             y1={1.12}
             x2={9.35}
             y2={2.78}
-            stroke="rgba(225,29,46,0.2)"
+            stroke="rgba(var(--accent-rgb),0.2)"
             strokeWidth={0.012}
           />
           <text
@@ -2941,7 +2951,7 @@ function FloorPlanDrawing({ points }) {
             width={6.3}
             height={1.9}
             fill="rgba(8,11,16,0.8)"
-            stroke="rgba(225,29,46,0.45)"
+            stroke="rgba(var(--accent-rgb),0.45)"
             strokeWidth={0.02}
           />
           <line
@@ -2949,7 +2959,7 @@ function FloorPlanDrawing({ points }) {
             y1={3.92}
             x2={12.4}
             y2={3.92}
-            stroke="rgba(225,29,46,0.3)"
+            stroke="rgba(var(--accent-rgb),0.3)"
             strokeWidth={0.014}
           />
           <line
@@ -2957,7 +2967,7 @@ function FloorPlanDrawing({ points }) {
             y1={3.02}
             x2={9.4}
             y2={4.92}
-            stroke="rgba(225,29,46,0.3)"
+            stroke="rgba(var(--accent-rgb),0.3)"
             strokeWidth={0.014}
           />
           <text
@@ -3226,13 +3236,28 @@ export default function AnalyticsPage({
   sensorData,
   gasHistory = [],
   pmHistory = [],
+  pzemHistory = [],
   connected = false,
   alertLogs,
+  onAcknowledgeAlerts,
+  onDeleteAlertLog,
+  onClearAlertLogs,
   leds = {},
   isDay = true,
 }) {
   const { t } = useSettings();
   const [selectedId, setSelectedId] = useState("master");
+
+  const gasRows = useMemo(
+    () =>
+      (gasHistory || [])
+        .map((h) => ({
+          time: h.time || "--:--",
+          value: toNum(h.value ?? h.ppm ?? h.gas),
+        }))
+        .filter((d) => d.value !== null),
+    [gasHistory],
+  );
 
   const points = useMemo(() => {
     const rooms = sensorData?.rooms || {};
@@ -3259,22 +3284,21 @@ export default function AnalyticsPage({
         gas: room.id === "kitchen" ? gasVal : null,
         tempSeries: hasData ? live.tempHistory || [] : [],
         humSeries: hasData ? live.humHistory || [] : [],
-        gasSeries:
-          room.id === "kitchen"
-            ? roomSeries(gasHistory, 0, gasVal === null ? 420 : gasVal, 35, 11)
-            : null,
+        gasSeries: room.id === "kitchen" ? gasRows : null,
       };
     });
-  }, [sensorData, gasHistory]);
+  }, [sensorData, gasRows]);
 
   const pmRows = useMemo(
     () =>
-      (pmHistory || []).map((h) => ({
-        time: h.time || "--:--",
-        pm25: toNum(h.pm25 ?? h.value),
-        pm10: toNum(h.pm10),
-      })),
-    [pmHistory],
+      sensorData?.outdoorPm?.hasData
+        ? (pmHistory || []).map((h) => ({
+            time: h.time || "--:--",
+            pm25: toNum(h.pm25 ?? h.value),
+            pm10: toNum(h.pm10),
+          }))
+        : [],
+    [pmHistory, sensorData?.outdoorPm?.hasData],
   );
 
   const pm25 = useMemo(() => {
@@ -3298,7 +3322,7 @@ export default function AnalyticsPage({
   const gasVal = toNum(sensorData?.mq2?.ppm);
   const totalDevices = points.reduce((a, p) => a + p.devices.length, 0);
   const alerts = Array.isArray(alertLogs)
-    ? alertLogs.filter((l) => l.level === "alert").length
+    ? alertLogs.filter((l) => l.level === "alert" && !l.acknowledged).length
     : 0;
   const selectedRoom = points.find((p) => p.id === selectedId) || points[0];
 
@@ -3529,7 +3553,7 @@ export default function AnalyticsPage({
                   size={68}
                   icon={<AirIcon sx={{ fontSize: 13 }} />}
                   label="PM2.5"
-                  value={pm25 === null ? "--" : pm25}
+                  value={pm25 === null ? "No data" : pm25}
                   unit="µg/m³"
                   progress={pm25 === null ? 0 : (pm25 / 150) * 100}
                   sub="OUTDOOR"
@@ -3538,7 +3562,7 @@ export default function AnalyticsPage({
                   size={68}
                   icon={<AirIcon sx={{ fontSize: 13 }} />}
                   label="PM10"
-                  value={pm10 === null ? "--" : pm10}
+                  value={pm10 === null ? "No data" : pm10}
                   unit="µg/m³"
                   progress={pm10 === null ? 0 : (pm10 / 250) * 100}
                   sub="OUTDOOR"
@@ -3644,60 +3668,64 @@ export default function AnalyticsPage({
                 xs: "1fr",
                 md: "repeat(2, minmax(0, 1fr))",
               },
+              alignItems: "start",
               gap: 2,
             }}
           >
-            <TelemetryCard
-              title="TEMPERATURE TREND"
-              icon={<ThermostatIcon sx={{ fontSize: 14 }} />}
-              color={TEMP_COLOR}
-              metric="temp"
-              unit="°C"
-              gradientId="an-temp"
-              points={points}
-              pmRows={pmRows}
-            />
-            <TelemetryCard
-              title="HUMIDITY TREND"
-              icon={<WaterDropIcon sx={{ fontSize: 14 }} />}
-              color={HUM_COLOR}
-              metric="hum"
-              unit="%"
-              gradientId="an-hum"
-              points={points}
-              pmRows={pmRows}
-            />
-            <TelemetryCard
-              title="GAS / SMOKE TREND"
-              icon={<Co2Icon sx={{ fontSize: 14 }} />}
-              color={GAS_COLOR}
-              metric="gas"
-              unit="ppm"
-              gradientId="an-gas"
-              points={points}
-              pmRows={pmRows}
-              defaultRoomId="kitchen"
-            />
-            <TelemetryCard
-              title="PM2.5 TREND"
-              icon={<AirIcon sx={{ fontSize: 14 }} />}
-              color={PM25_COLOR}
-              metric="pm25"
-              unit="µg/m³"
-              gradientId="an-pm25"
-              points={points}
-              pmRows={pmRows}
-            />
-            <TelemetryCard
-              title="PM10 TREND"
-              icon={<AirIcon sx={{ fontSize: 14 }} />}
-              color={PM10_COLOR}
-              metric="pm10"
-              unit="µg/m³"
-              gradientId="an-pm10"
-              points={points}
-              pmRows={pmRows}
-            />
+            {/* คอลัมน์ซ้าย: Temp / Humid / Gas เรียงลงมา */}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "1fr",
+                gap: 2,
+                minWidth: 0,
+              }}
+            >
+              <TelemetryCard
+                title="TEMPERATURE TREND"
+                icon={<ThermostatIcon sx={{ fontSize: 14 }} />}
+                color={TEMP_COLOR}
+                metric="temp"
+                unit="°C"
+                gradientId="an-temp"
+                points={points}
+                pmRows={pmRows}
+              />
+              <TelemetryCard
+                title="HUMIDITY TREND"
+                icon={<WaterDropIcon sx={{ fontSize: 14 }} />}
+                color={HUM_COLOR}
+                metric="hum"
+                unit="%"
+                gradientId="an-hum"
+                points={points}
+                pmRows={pmRows}
+              />
+              <TelemetryCard
+                title="GAS / SMOKE TREND"
+                icon={<Co2Icon sx={{ fontSize: 14 }} />}
+                color={GAS_COLOR}
+                metric="gas"
+                unit="ppm"
+                gradientId="an-gas"
+                points={points}
+                pmRows={pmRows}
+                singleSeries={gasRows}
+              />
+            </Box>
+
+            {/* คอลัมน์ขวา: PM2.5 / PM10 เรียงลงมา */}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "1fr",
+                gap: 2,
+                minWidth: 0,
+              }}
+            >
+              <PmTrendPanel metric="pm25" rows={pmRows} idPrefix="an-pm25" />
+              <PmTrendPanel metric="pm10" rows={pmRows} idPrefix="an-pm10" />
+            </Box>
           </Box>
 
           <SectionTitle
@@ -3746,7 +3774,7 @@ export default function AnalyticsPage({
             }
           />
           <Box sx={{ height: 340 }}>
-            <EnergyPanel />
+            <EnergyPanel sensorData={sensorData} pzemHistory={pzemHistory} />
           </Box>
 
           <SectionTitle
@@ -3777,7 +3805,7 @@ export default function AnalyticsPage({
             ))}
           </Box>
 
-          <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} />
+          <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} onAcknowledge={onAcknowledgeAlerts} onDelete={onDeleteAlertLog} onClear={onClearAlertLogs} />
         </Box>
       </Box>
     </Box>

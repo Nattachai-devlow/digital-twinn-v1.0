@@ -162,7 +162,7 @@ const LEVEL_ICONS = [
 ];
 
 function getStatusRange(status) {
-  if (status.index < 0 || !AQI_LEVELS[status.index]) return "--";
+  if (status.index < 0 || !AQI_LEVELS[status.index]) return "No data";
   const level = AQI_LEVELS[status.index];
   if (level.max === Infinity) return `>${AQI_LEVELS[status.index - 1].max}`;
   return `${status.index === 0 ? 0 : AQI_LEVELS[status.index - 1].max + 1}–${level.max}`;
@@ -304,21 +304,6 @@ function pm10Status(v) {
   }
   const index = levelIndexFor(v);
   return { ...AQI_LEVELS[index], index };
-}
-
-function demoSeries() {
-  const now = Date.now();
-  return Array.from({ length: 36 }, (_, i) => {
-    const d = new Date(now - (35 - i) * 120000);
-    const wave = Math.sin(i * 0.42) * 7 + Math.sin(i * 0.17 + 1) * 4;
-    return {
-      time: `${String(d.getHours()).padStart(2, "0")}:${String(
-        d.getMinutes(),
-      ).padStart(2, "0")}`,
-      pm25: Math.max(0, Math.round(31 + wave)),
-      pm10: Math.max(0, Math.round(58 + wave * 1.6)),
-    };
-  });
 }
 
 function normalize(history) {
@@ -472,6 +457,49 @@ function TrendChart({
   );
 }
 
+export function PmTrendPanel({ rows = [], metric = "pm25", idPrefix }) {
+  const isPm25 = metric === "pm25";
+  const { previousRows, currentRows } = useMemo(
+    () => splitPeriods(rows),
+    [rows],
+  );
+  const periodSeries = useMemo(() => buildPeriodSeries(rows), [rows]);
+  const stats = useMemo(
+    () => statsFor(currentRows, metric),
+    [currentRows, metric],
+  );
+  const prevStats = useMemo(
+    () => statsFor(previousRows, metric),
+    [previousRows, metric],
+  );
+  const current = latest(rows, metric);
+  const status = isPm25 ? pm25Status(current) : pm10Status(current);
+  const deltaCurrent = pctDelta(current, prevStats.last);
+  const deltaAvg = pctDelta(stats.avg, prevStats.avg);
+
+  return (
+    <TrendPanel
+      title={isPm25 ? "PM2.5 CONCENTRATION" : "PM10 CONCENTRATION"}
+      subtitle={
+        isPm25
+          ? "Fine particulate matter ≤ 2.5 µm"
+          : "Coarse particulate matter ≤ 10 µm"
+      }
+      color={isPm25 ? PM25_COLOR : PM10_COLOR}
+      gradient={isPm25 ? PM25_GRADIENT : PM10_GRADIENT}
+      status={status}
+      current={current}
+      stats={stats}
+      deltaCurrent={deltaCurrent}
+      deltaAvg={deltaAvg}
+      rows={periodSeries}
+      metric={metric}
+      previousKey={`${metric}Prev`}
+      idPrefix={idPrefix || `${metric}-trend`}
+    />
+  );
+}
+
 function DeltaLine({ delta }) {
   const improving = Number.isFinite(delta) && delta < 0;
   const worsening = Number.isFinite(delta) && delta > 0;
@@ -497,7 +525,7 @@ function DeltaLine({ delta }) {
           whiteSpace: "nowrap",
         }}
       >
-        {Number.isFinite(delta) ? `${Math.abs(delta).toFixed(1)}%` : "--"}
+        {Number.isFinite(delta) ? `${Math.abs(delta).toFixed(1)}%` : "No data"}
       </Typography>
       <Typography
         sx={{
@@ -603,7 +631,7 @@ function TrendKpiCard({ label, value, unit = "µg/m³", status, delta, peak }) {
             color: "#F4F4F5",
           }}
         >
-          {value === null || value === undefined ? "--" : value}
+          {value === null || value === undefined ? "No data" : value}
         </Typography>
         <Typography
           sx={{ fontFamily: MONO_FONT, fontSize: 8, color: "#71717A" }}
@@ -621,7 +649,7 @@ function TrendKpiCard({ label, value, unit = "µg/m³", status, delta, peak }) {
             whiteSpace: "nowrap",
           }}
         >
-          PEAK {peak === null || peak === undefined ? "--" : peak} µg/m³
+          PEAK {peak === null || peak === undefined ? "No data" : peak} µg/m³
         </Typography>
       )}
       <DeltaLine delta={delta} />
@@ -1199,7 +1227,7 @@ function BangkokMap({ status25, status10, pm25, pm10, connected }) {
           >
             PM2.5{" "}
             <Box component="span" sx={{ color: PM25_COLOR, fontWeight: 900 }}>
-              {pm25 ?? "--"}
+              {pm25 ?? "No data"}
             </Box>
           </Typography>
           <Typography
@@ -1207,7 +1235,7 @@ function BangkokMap({ status25, status10, pm25, pm10, connected }) {
           >
             PM10{" "}
             <Box component="span" sx={{ color: PM10_COLOR, fontWeight: 900 }}>
-              {pm10 ?? "--"}
+              {pm10 ?? "No data"}
             </Box>
           </Typography>
         </Stack>
@@ -1282,7 +1310,7 @@ function BangkokMap({ status25, status10, pm25, pm10, connected }) {
             fontFamily={MONO_FONT}
             fontWeight="900"
           >
-            {status25.index < 0 ? "--" : `${healthPct}%`}
+            {status25.index < 0 ? "No data" : `${healthPct}%`}
           </text>
         </svg>
       </Box>
@@ -1302,12 +1330,9 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [expanded]);
 
-  const rows = useMemo(() => {
-    const normalized = normalize(pmHistory);
-    return normalized.length ? normalized : demoSeries();
-  }, [pmHistory]);
+  const rows = useMemo(() => normalize(pmHistory), [pmHistory]);
 
-  const isDemo = !pmHistory || pmHistory.length === 0;
+  const isDemo = rows.length === 0;
 
   const pm25 = latest(rows, "pm25");
   const pm10 = latest(rows, "pm10");
@@ -1390,7 +1415,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
             <AirIcon sx={{ fontSize: 16, color: MATTE_RED_TEXT }} />
             <Typography sx={sectionTitleSx}>OUTDOOR AIR QUALITY</Typography>
             <Chip
-              label={isDemo ? "SIMULATED" : "PMS5003 G5"}
+              label={isDemo ? "NO DATA" : "PMS5003 G5"}
               size="small"
               sx={topicChipSx}
             />
@@ -1525,7 +1550,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
                       color: "#F4F4F5",
                     }}
                   >
-                    {pm25 ?? "--"}
+                    {pm25 ?? "No data"}
                   </Typography>
                   <Typography
                     sx={{
@@ -1565,7 +1590,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
                       color: "#E4E4E7",
                     }}
                   >
-                    {pm10 ?? "--"}
+                    {pm10 ?? "No data"}
                   </Typography>
                   <Typography
                     sx={{
@@ -1620,7 +1645,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
         >
           <ScaleMarker
             pos={pm25Pos}
-            label={`PM2.5 ${pm25 ?? "--"}`}
+            label={`PM2.5 ${pm25 ?? "No data"}`}
             variant="top"
             color={PM25_COLOR}
           />
@@ -1650,7 +1675,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
           </Box>
           <ScaleMarker
             pos={pm10Pos}
-            label={`PM10 ${pm10 ?? "--"}`}
+            label={`PM10 ${pm10 ?? "No data"}`}
             variant="bottom"
             color={PM10_COLOR}
           />
@@ -1714,7 +1739,7 @@ export default function OutdoorPmCard({ pmHistory, connected = true }) {
                     }}
                   >
                     REAL-TIME LASER SCATTERING MONITOR •{" "}
-                    {isDemo ? "DEMO STREAM" : "LIVE SENSOR"}
+                    {isDemo ? "NO DATA" : "LIVE SENSOR"}
                   </Typography>
                 </Box>
               </Stack>

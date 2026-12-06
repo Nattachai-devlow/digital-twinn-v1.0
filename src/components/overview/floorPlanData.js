@@ -173,6 +173,12 @@ export const HOUSE_SIZE = {
   depth: GRID.rows * GRID.cell,
 };
 
+// URL สตรีมกล้องหน้าบ้าน/หลังบ้าน — เปลี่ยนเป็นกล้องจริงได้ที่นี่
+export const CCTV_STREAM_URLS = {
+  front: "http://192.168.80.128:8889/cam1",
+  back: "http://192.168.80.128:8889/cam2",
+};
+
 // กล้อง CCTV: local +Z (ตาม yaw) = ทิศที่กล้องมอง
 export const CCTV_CAMERAS = [
   {
@@ -181,6 +187,7 @@ export const CCTV_CAMERAS = [
     name: "FRONT YARD",
     position: [1.4, 2.32, HOUSE_SIZE.depth / 2 + 0.06],
     yaw: 0,
+    streamUrl: CCTV_STREAM_URLS.front,
   },
   {
     id: "cctv_02",
@@ -188,6 +195,7 @@ export const CCTV_CAMERAS = [
     name: "BACK YARD",
     position: [-3, 2.32, -HOUSE_SIZE.depth / 2 - 0.06],
     yaw: Math.PI,
+    streamUrl: CCTV_STREAM_URLS.back,
   },
 ];
 

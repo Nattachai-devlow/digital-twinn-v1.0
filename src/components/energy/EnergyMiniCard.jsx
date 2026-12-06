@@ -45,9 +45,13 @@ function MiniMetric({ label, value, color }) {
   );
 }
 
-export default function EnergyMiniCard({ onOpenEnergy }) {
+export default function EnergyMiniCard({ onOpenEnergy, pzem }) {
   const { t } = useSettings();
-  const snapshot = useMemo(() => getEnergySnapshot(), []);
+  const snapshot = useMemo(() => getEnergySnapshot(pzem), [pzem]);
+  const withUnit = (value, digits, unit) => {
+    const text = formatNumber(value, digits);
+    return text === "No data" ? text : `${text} ${unit}`;
+  };
 
   const handleOpen = () => {
     pushAudit("ENERGY", "Opened full dashboard from overview mini card", "info");
@@ -140,7 +144,7 @@ export default function EnergyMiniCard({ onOpenEnergy }) {
               gap: 0.35,
             }}
           >
-            <MiniMetric label={t("voltage")} value={`${formatNumber(snapshot.pzem.voltage)} V`} color={ENERGY_COLORS.ac} />
+            <MiniMetric label={t("voltage")} value={withUnit(snapshot.pzem.voltage, 1, "V")} color={ENERGY_COLORS.ac} />
             <MiniMetric label={t("current")} value={formatNumber(snapshot.pzem.current, 3)} color="var(--accent-light, #ff4d5a)" />
             <MiniMetric label={t("power")} value={formatNumber(snapshot.pzem.power)} color={ENERGY_COLORS.dc} />
             <MiniMetric label={t("energyKwh")} value={formatNumber(snapshot.pzem.energy, 2)} color={ENERGY_COLORS.load} />

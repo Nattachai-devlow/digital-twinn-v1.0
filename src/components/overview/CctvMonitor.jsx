@@ -30,6 +30,8 @@ export default function CctvMonitor({
   isDay = true,
 }) {
   const [now, setNow] = useState(() => new Date());
+  const isStream = Boolean(camera.streamUrl);
+  const live = isStream || connected;
 
   // ตำแหน่งจอ — เริ่มที่ขอบขวา กลางจอแนวตั้ง (ไม่บังโมเดลกล้องที่อยู่กลางจอ)
   const [pos, setPos] = useState(() => ({
@@ -107,15 +109,15 @@ export default function CctvMonitor({
           overflow: "hidden",
           pointerEvents: "auto",
           backgroundColor: "#131316",
-          border: "1px solid rgba(225, 29, 46, 0.45)",
+          border: "1px solid rgba(var(--accent-rgb), 0.45)",
           boxShadow:
-            "0 24px 60px rgba(0, 0, 0, 0.8), 0 0 28px rgba(225, 29, 46, 0.3)",
+            "0 24px 60px rgba(0, 0, 0, 0.8), 0 0 28px rgba(var(--accent-rgb), 0.3)",
           cursor: dragging ? "grabbing" : "grab",
           userSelect: "none",
           transition: dragging ? "none" : "box-shadow 0.25s ease",
           "&:hover": {
             boxShadow:
-              "0 24px 60px rgba(0, 0, 0, 0.85), 0 0 34px rgba(225, 29, 46, 0.45)",
+              "0 24px 60px rgba(0, 0, 0, 0.85), 0 0 34px rgba(var(--accent-rgb), 0.45)",
           },
         }}
       >
@@ -128,7 +130,7 @@ export default function CctvMonitor({
             px: 1.5,
             py: 0.9,
             backgroundColor: "rgba(20, 20, 23, 0.95)",
-            borderBottom: "1px solid rgba(225, 29, 46, 0.35)",
+            borderBottom: "1px solid rgba(var(--accent-rgb), 0.35)",
           }}
         >
           <DragIndicatorIcon
@@ -144,7 +146,7 @@ export default function CctvMonitor({
             {camera.label}
           </Typography>
           <Chip
-            label={connected ? "LIVE" : "OFFLINE"}
+            label={live ? "LIVE" : "OFFLINE"}
             size="small"
             sx={{
               height: 18,
@@ -152,8 +154,8 @@ export default function CctvMonitor({
               fontWeight: 800,
               letterSpacing: "1.5px",
               color: "#fff",
-              backgroundColor: connected ? "#e11d2e" : "#4b5563",
-              boxShadow: connected ? "0 0 8px rgba(225, 29, 46, 0.7)" : "none",
+              backgroundColor: live ? "var(--accent)" : "#4b5563",
+              boxShadow: live ? "0 0 8px rgba(var(--accent-rgb), 0.7)" : "none",
             }}
           />
           <IconButton
@@ -178,7 +180,23 @@ export default function CctvMonitor({
             "& canvas": { pointerEvents: "none" },
           }}
         >
-          {connected ? (
+          {isStream ? (
+            <Box
+              component="iframe"
+              title={`${camera.label} stream`}
+              src={camera.streamUrl}
+              allow="autoplay; fullscreen"
+              sx={{
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                border: 0,
+                backgroundColor: "#000",
+                pointerEvents: "none",
+              }}
+            />
+          ) : connected ? (
             <Box
               sx={{
                 position: "absolute",
@@ -288,21 +306,27 @@ export default function CctvMonitor({
             px: 1.5,
             py: 0.7,
             backgroundColor: "rgba(20, 20, 23, 0.95)",
-            borderTop: "1px solid rgba(225, 29, 46, 0.35)",
+            borderTop: "1px solid rgba(var(--accent-rgb), 0.35)",
           }}
         >
-          <Typography variant="caption" color="text.secondary" fontWeight={700}>
-            DIGITAL TWIN — CCTV MONITOR
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            fontWeight={700}
+            noWrap
+            sx={{ maxWidth: 220, fontFamily: isStream ? "ui-monospace, Consolas, monospace" : "inherit", fontSize: isStream ? "9px" : undefined }}
+          >
+            {isStream ? camera.streamUrl : "DIGITAL TWIN — CCTV MONITOR"}
           </Typography>
           <Typography
             variant="caption"
             sx={{
-              color: connected ? "#10b981" : "#9ca3af",
+              color: live ? "#10b981" : "#9ca3af",
               fontWeight: 800,
               letterSpacing: "1px",
             }}
           >
-            {connected ? "● ONLINE" : "○ OFFLINE"}
+            {live ? "● ONLINE" : "○ OFFLINE"}
           </Typography>
         </Stack>
       </Paper>

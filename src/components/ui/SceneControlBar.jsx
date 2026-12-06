@@ -42,22 +42,22 @@ const controlButtonSx = {
   height: 26,
   borderRadius: 0,
   color: "#a3a3a3",
-  border: "1px solid rgba(225, 29, 46, 0.4)",
-  backgroundColor: "rgba(225, 29, 46, 0.08)",
+  border: "1px solid rgba(var(--accent-rgb), 0.4)",
+  backgroundColor: "rgba(var(--accent-rgb), 0.08)",
   transition: "all 0.2s ease",
   "&:hover": {
     color: "#ffffff",
-    backgroundColor: "rgba(225, 29, 46, 0.28)",
-    boxShadow: "0 0 12px rgba(225, 29, 46, 0.5)",
+    backgroundColor: "rgba(var(--accent-rgb), 0.28)",
+    boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.5)",
   },
 };
 
 const activeButtonSx = {
   ...controlButtonSx,
   color: "#ffffff",
-  border: "1px solid rgba(225, 29, 46, 0.7)",
-  backgroundColor: "rgba(225, 29, 46, 0.42)",
-  boxShadow: "0 0 12px rgba(225, 29, 46, 0.5)",
+  border: "1px solid rgba(var(--accent-rgb), 0.7)",
+  backgroundColor: "rgba(var(--accent-rgb), 0.42)",
+  boxShadow: "0 0 12px rgba(var(--accent-rgb), 0.5)",
 };
 
 export default function SceneControlBar({
@@ -104,7 +104,7 @@ export default function SceneControlBar({
           background: "rgba(12, 12, 14, 0.92)",
           backdropFilter: "blur(12px)",
           boxShadow:
-            "0 10px 28px rgba(0, 0, 0, 0.7), 0 0 18px rgba(225, 29, 46, 0.2)",
+            "0 10px 28px rgba(0, 0, 0, 0.7), 0 0 18px rgba(var(--accent-rgb), 0.2)",
         }}
       >
         <div className="sweep-line" />
@@ -118,8 +118,8 @@ export default function SceneControlBar({
             alignItems: "center",
             justifyContent: "center",
             color: "primary.light",
-            border: "1px solid rgba(225, 29, 46, 0.5)",
-            backgroundColor: "rgba(225, 29, 46, 0.16)",
+            border: "1px solid rgba(var(--accent-rgb), 0.5)",
+            backgroundColor: "rgba(var(--accent-rgb), 0.16)",
           }}
         >
           <VideogameAssetIcon sx={{ fontSize: 16 }} />
@@ -128,7 +128,7 @@ export default function SceneControlBar({
         <Divider
           orientation="vertical"
           flexItem
-          sx={{ borderColor: "rgba(225, 29, 46, 0.25)" }}
+          sx={{ borderColor: "rgba(var(--accent-rgb), 0.25)" }}
         />
 
         <AccessTimeIcon sx={{ fontSize: 14, color: "primary.light" }} />
@@ -167,7 +167,7 @@ export default function SceneControlBar({
             <Divider
               orientation="vertical"
               flexItem
-              sx={{ borderColor: "rgba(225, 29, 46, 0.25)" }}
+              sx={{ borderColor: "rgba(var(--accent-rgb), 0.25)" }}
             />
 
             <Tooltip

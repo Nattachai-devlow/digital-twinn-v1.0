@@ -39,8 +39,11 @@ const LEGEND_ITEMS = [
   { color: ENERGY_COLORS.cabinet, label: "CONTROL CABINET" },
 ];
 
-export default function EnergyPage() {
-  const snapshot = useMemo(() => getEnergySnapshot(), []);
+export default function EnergyPage({ sensorData }) {
+  const snapshot = useMemo(
+    () => getEnergySnapshot(sensorData?.pzem),
+    [sensorData?.pzem]
+  );
   const [selectedNode, setSelectedNode] = useState(null);
 
   const handleSelectNode = (node) => {
@@ -49,9 +52,17 @@ export default function EnergyPage() {
   };
 
   const pzem = snapshot.pzem;
-  const voltagePercent = ((pzem.voltage - 80) / 180) * 100;
-  const powerPercent = (pzem.power / 2300) * 100;
-  const energyPercent = (pzem.energy / 9999.99) * 100;
+  const percent = (value, min, max) =>
+    value === null || value === undefined
+      ? 0
+      : ((value - min) / (max - min)) * 100;
+  const voltagePercent = percent(pzem.voltage, 80, 260);
+  const powerPercent = percent(pzem.power, 0, 2300);
+  const energyPercent = percent(pzem.energy, 0, 9999.99);
+  const withUnit = (value, digits, unit) => {
+    const text = formatNumber(value, digits);
+    return text === "No data" ? text : `${text} ${unit}`;
+  };
 
   return (
     <Box
@@ -95,7 +106,8 @@ export default function EnergyPage() {
             noWrap
             sx={{ fontSize: 9.5, letterSpacing: 0.6 }}
           >
-            PZEM-004T AC METER · AC FEED INTO CONTROL CABINET · DC FEEDERS SHOWN UNMETERED · {snapshot.syncedAt}
+            PZEM-004T AC METER · AC FEED INTO CONTROL CABINET · DC FEEDERS SHOWN UNMETERED ·{" "}
+            {snapshot.hasData ? snapshot.syncedAt : "NO DATA"}
           </Typography>
         </Box>
         <Box sx={{ flexGrow: 1 }} />
@@ -141,7 +153,7 @@ export default function EnergyPage() {
             overflow: "hidden",
             backgroundColor: "rgba(11, 11, 13, 0.94)",
             backgroundImage: "none",
-            borderColor: "rgba(225,29,46,0.32)",
+            borderColor: "rgba(var(--accent-rgb),0.32)",
             boxShadow: "0 8px 30px rgba(0,0,0,0.7)",
           }}
         >
@@ -174,7 +186,7 @@ export default function EnergyPage() {
               display: "flex",
               alignItems: "stretch",
               justifyContent: "center",
-              border: "1px solid rgba(225,29,46,0.18)",
+              border: "1px solid rgba(var(--accent-rgb),0.18)",
               backgroundColor: "#0b0b0d",
             }}
           >
@@ -206,7 +218,7 @@ export default function EnergyPage() {
             icon={<BoltIcon sx={{ fontSize: 16 }} />}
             label="AC VOLTAGE"
             accent={ENERGY_COLORS.ac}
-            value={`${formatNumber(pzem.voltage)} V`}
+            value={withUnit(pzem.voltage, 1, "V")}
             unit="AC RMS"
             metrics={[
               { label: "CURRENT", value: formatNumber(pzem.current, 3), unit: "A" },
@@ -230,7 +242,11 @@ export default function EnergyPage() {
               { label: "RANGE", value: "0–2300 W" },
             ]}
             progress={powerPercent}
-            footer={`${formatNumber(powerPercent, 1)}% of PZEM power range`}
+            footer={
+              pzem.power === null
+                ? "No data"
+                : `${formatNumber(powerPercent, 1)}% of PZEM power range`
+            }
           />
           <EnergyCard
             icon={<SettingsInputAntennaIcon sx={{ fontSize: 16 }} />}
@@ -259,7 +275,7 @@ export default function EnergyPage() {
               { label: "CURRENT", value: formatNumber(pzem.current, 3), unit: "A" },
               { label: "RANGE", value: "45–65 Hz" },
             ]}
-            progress={pzem.powerFactor * 100}
+            progress={pzem.powerFactor === null ? 0 : pzem.powerFactor * 100}
             footer="Power factor and mains frequency"
           />
 
@@ -275,7 +291,7 @@ export default function EnergyPage() {
               overflow: "hidden",
               backgroundColor: "rgba(11, 11, 13, 0.94)",
               backgroundImage: "none",
-              borderColor: "rgba(225,29,46,0.32)",
+              borderColor: "rgba(var(--accent-rgb),0.32)",
             }}
           >
             <div className="sweep-line" />

@@ -31,14 +31,14 @@ function SensorLabel({ position, title, content, isAlert = false, isOn = false }
           borderRadius: 0,
           whiteSpace: "nowrap",
           border: "1px solid",
-          borderColor: isAlert ? "#ef4444" : "rgba(225, 29, 46, 0.5)",
+          borderColor: isAlert ? "#ef4444" : "rgba(var(--accent-rgb), 0.5)",
           backdropFilter: "blur(6px)",
           backgroundColor: isAlert
             ? "rgba(60, 8, 12, 0.9)"
             : "rgba(16, 16, 19, 0.9)",
           boxShadow: isAlert
             ? "0 0 18px rgba(239, 68, 68, 0.45)"
-            : "0 0 12px rgba(225, 29, 46, 0.25)",
+            : "0 0 12px rgba(var(--accent-rgb), 0.25)",
           transition: "all 0.3s ease",
           pointerEvents: "none",
         }}
@@ -47,12 +47,12 @@ function SensorLabel({ position, title, content, isAlert = false, isOn = false }
           variant="subtitle2"
           fontWeight="bold"
           sx={{
-            color: isAlert ? "#f87171" : "#ff4d5a",
+            color: isAlert ? "#f87171" : "var(--accent-light)",
             fontSize: "0.75rem",
             letterSpacing: "1px",
             textShadow: isAlert
               ? "0 0 6px rgba(248, 113, 113, 0.5)"
-              : "0 0 6px rgba(255, 77, 90, 0.4)",
+              : "0 0 6px rgba(var(--accent-light-rgb), 0.4)",
           }}
         >
           {title}

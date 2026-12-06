@@ -292,7 +292,7 @@ function RoomZone({ room, selected, hovered, onHover, onSelect }) {
 }
 
 function LocationPin({ position, icon, label, selected, onClick, accent }) {
-  const tone = accent || "#e11d2e";
+  const tone = accent || "var(--accent)";
   return (
     <Html
       position={position}
@@ -308,10 +308,10 @@ function LocationPin({ position, icon, label, selected, onClick, accent }) {
         onClick={onClick}
         style={{
           "--pin-accent": tone,
-          "--pin-accent-dark": selected ? "#8b0f1c" : "#2a0c12",
+          "--pin-accent-dark": selected ? "var(--accent-dark)" : "#2a0c12",
           "--pin-glow": selected
-            ? "rgba(255, 77, 90, 0.95)"
-            : "rgba(225, 29, 46, 0.55)",
+            ? "rgba(var(--accent-light-rgb), 0.95)"
+            : "rgba(var(--accent-rgb), 0.55)",
         }}
       >
         <span className="pin-ring" aria-hidden />

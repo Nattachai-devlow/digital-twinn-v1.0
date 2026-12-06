@@ -102,7 +102,7 @@ function Metric({ label, value, color }) {
     <Box
       sx={{
         p: 1,
-        border: "1px solid rgba(225,29,46,0.18)",
+        border: "1px solid rgba(var(--accent-rgb),0.18)",
         background: "rgba(10,10,12,0.6)",
       }}
     >
@@ -219,8 +219,8 @@ function SwitchFrontPanel({ ports, selectedPort, onSelect, source = "TEMPLATE" }
                   background: "transparent",
                   transition: "all 0.2s ease",
                   "&:hover": {
-                    borderColor: "rgba(225,29,46,0.45)",
-                    background: "rgba(225,29,46,0.08)",
+                    borderColor: "rgba(var(--accent-rgb),0.45)",
+                    background: "rgba(var(--accent-rgb),0.08)",
                   },
                 }}
               >
@@ -442,7 +442,7 @@ function NetworkInfographic({
                   disabled={syncing}
                   sx={{
                     color: "primary.light",
-                    border: "1px solid rgba(225,29,46,0.4)",
+                    border: "1px solid rgba(var(--accent-rgb),0.4)",
                   }}
                 >
                   <CloudSyncIcon sx={{ fontSize: 16 }} />
@@ -487,7 +487,7 @@ function NetworkInfographic({
         />
       </Box>
 
-      <Divider sx={{ my: 1.5, borderColor: "rgba(225,29,46,0.18)" }} />
+      <Divider sx={{ my: 1.5, borderColor: "rgba(var(--accent-rgb),0.18)" }} />
 
       <Box className="net-topo">
         <Box className="net-topo-node net-topo-server">
@@ -582,7 +582,7 @@ const auditIconButtonSx = {
   backgroundColor: "transparent",
   "&:hover": {
     backgroundColor: "transparent",
-    color: "#ff4d5a",
+    color: "var(--accent-light)",
   },
 };
 
@@ -721,7 +721,7 @@ function ControllerAuditLogModal({
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          boxShadow: "0 24px 70px rgba(0,0,0,0.8), 0 0 34px rgba(225,29,46,0.22)",
+          boxShadow: "0 24px 70px rgba(0,0,0,0.8), 0 0 34px rgba(var(--accent-rgb),0.22)",
         }}
       >
         <div className="sweep-line" />
@@ -732,7 +732,7 @@ function ControllerAuditLogModal({
           sx={{
             px: 2,
             py: 1.25,
-            borderBottom: "1px solid rgba(225,29,46,0.25)",
+            borderBottom: "1px solid rgba(var(--accent-rgb),0.25)",
             flexShrink: 0,
           }}
         >
@@ -1218,7 +1218,7 @@ export default function NetworkConfigPage() {
           sx={{
             fontSize: 30,
             color: "primary.main",
-            filter: "drop-shadow(0 0 7px rgba(255,77,90,0.7))",
+              filter: "drop-shadow(0 0 7px rgba(var(--accent-light-rgb), 0.7))",
           }}
         />
         <Box>
@@ -1310,7 +1310,7 @@ export default function NetworkConfigPage() {
                   sx={{
                     "& .MuiToggleButton-root": {
                       color: "#a3a3a3",
-                      border: "1px solid rgba(225,29,46,0.3)",
+                      border: "1px solid rgba(var(--accent-rgb),0.3)",
                       fontSize: 10,
                       fontWeight: 800,
                       px: 1.2,
@@ -1318,8 +1318,8 @@ export default function NetworkConfigPage() {
                     },
                     "& .MuiToggleButton-root.Mui-selected": {
                       color: "#fff",
-                      backgroundColor: "rgba(225,29,46,0.3)",
-                      boxShadow: "0 0 12px rgba(225,29,46,0.35)",
+                      backgroundColor: "rgba(var(--accent-rgb),0.3)",
+                      boxShadow: "0 0 12px rgba(var(--accent-rgb),0.35)",
                     },
                   }}
                 >
@@ -1435,7 +1435,7 @@ export default function NetworkConfigPage() {
               <Box
                 sx={{
                   p: 1.1,
-                  border: "1px dashed rgba(225,29,46,0.32)",
+                  border: "1px dashed rgba(var(--accent-rgb),0.32)",
                   background: "rgba(10,10,12,0.7)",
                 }}
               >
@@ -1763,7 +1763,7 @@ export default function NetworkConfigPage() {
                 sx={{
                   mt: 1.5,
                   p: 1.2,
-                  border: "1px solid rgba(225,29,46,0.2)",
+                  border: "1px solid rgba(var(--accent-rgb),0.2)",
                   background: "rgba(8,8,10,0.55)",
                 }}
               >
@@ -1977,7 +1977,7 @@ export default function NetworkConfigPage() {
           onClose={() => setSnack("")}
           sx={{
             fontSize: 12,
-            border: "1px solid rgba(225,29,46,0.35)",
+            border: "1px solid rgba(var(--accent-rgb),0.35)",
             background: "#141416",
           }}
         >

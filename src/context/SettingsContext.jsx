@@ -18,6 +18,10 @@ const DICT = {
     alertRadar: "ALERT RADAR", logs: "LOGS", alert: "ALERT", warn: "WARN", total: "TOTAL",
     deviceEventTotals: "DEVICE EVENT TOTALS", alertLocationMonitor: "ALERT LOCATION MONITOR",
     events: "EVENTS", expand: "Expand", closeEsc: "Close (Esc)",
+    acknowledge: "Acknowledge", clearAll: "Delete all", cancel: "Cancel",
+    clearAlertLog: "Clear Alert Log",
+    confirmClearAlerts: "Delete all alert logs? This cannot be undone.",
+    retention1d: "Logs kept for 1 day",
     energyFlow: "ENERGY FLOW", openFullEnergy: "Open full energy dashboard",
     roomZones: "ROOM ZONES", dragRotateClick: "Drag to rotate • Click room to highlight",
     voltage: "VOLTAGE", current: "CURRENT", power: "POWER", energyKwh: "ENERGY",
@@ -33,6 +37,10 @@ const DICT = {
     alertRadar: "เรดาร์แจ้งเตือน", logs: "รายการ", alert: "แจ้งเตือน", warn: "เตือน", total: "ทั้งหมด",
     deviceEventTotals: "จำนวนเหตุการณ์ตามอุปกรณ์", alertLocationMonitor: "จอมอนิเตอร์ตำแหน่งแจ้งเตือน",
     events: "เหตุการณ์", expand: "ขยาย", closeEsc: "ปิด (Esc)",
+    acknowledge: "รับทราบ", clearAll: "ลบทั้งหมด", cancel: "ยกเลิก",
+    clearAlertLog: "ล้าง Alert Log",
+    confirmClearAlerts: "ลบ alert log ทั้งหมดหรือไม่? การลบไม่สามารถย้อนกลับได้",
+    retention1d: "เก็บ log ย้อนหลัง 1 วัน",
     energyFlow: "การไหลของพลังงาน", openFullEnergy: "เปิดแดชบอร์ดพลังงานแบบเต็ม",
     roomZones: "โซนห้อง", dragRotateClick: "ลากเพื่อหมุน • คลิกห้องเพื่อไฮไลต์",
     voltage: "แรงดัน", current: "กระแส", power: "กำลังไฟ", energyKwh: "พลังงานสะสม",
@@ -42,6 +50,13 @@ const DICT = {
 };
 
 const SettingsContext = createContext(null);
+
+const hexToRgb = (hex) => {
+  const h = String(hex || "").replace("#", "");
+  const n = parseInt(h.length === 3 ? h.replace(/(.)/g, "$1$1") : h, 16);
+  if (!Number.isFinite(n)) return "255, 255, 255";
+  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+};
 
 export function SettingsProvider({ children }) {
   const [language, setLanguage] = useState(() => localStorage.getItem("app.lang") || "en");
@@ -58,6 +73,8 @@ export function SettingsProvider({ children }) {
     r.style.setProperty("--accent-light", accent.light);
     r.style.setProperty("--accent-dark", accent.dark);
     r.style.setProperty("--accent-rgb", accent.rgb);
+    r.style.setProperty("--accent-light-rgb", hexToRgb(accent.light));
+    r.style.setProperty("--accent-dark-rgb", hexToRgb(accent.dark));
   }, [accent]);
 
   const value = useMemo(() => {
