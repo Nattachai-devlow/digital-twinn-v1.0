@@ -55,10 +55,7 @@ function buildAlertSummary(entries) {
     byDevice.set(dev, cur);
   });
   const devices = Array.from(byDevice.values()).sort((a, b) => b.total - a.total);
-  const total = entries.reduce(
-    (max, entry) => Math.max(max, Number(entry.total) || 0),
-    entries.length,
-  );
+  const total = entries.length;
   return { total, devices };
 }
 function getRoomEnvironment(roomId, sensorData) {

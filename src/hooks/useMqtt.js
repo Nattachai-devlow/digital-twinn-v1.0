@@ -22,12 +22,15 @@ import {
   insertAlertLogs,
   isSupabaseConfigured,
   pruneAlertLogsOlderThan,
+  subscribeAlertLogChanges,
 } from "../services/logService";
 import { pushBrokerLog } from "./brokerLog";
 
 const NO_DATA_MS = SENSOR_STALE_MS;
 const MAX_ALERT_LOGS = 500;
 const ALERT_LOG_RETENTION_MS = 24 * 60 * 60 * 1000;
+const ALERT_SYNC_INTERVAL_MS = 4000;
+const ALERT_SYNC_GRACE_MS = 5000;
 const alertDateFmt = new Intl.DateTimeFormat("th-TH", {
   day: "2-digit",
   month: "short",
@@ -204,9 +207,9 @@ export function useMqtt() {
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
     let cancelled = false;
-    (async () => {
-      await pruneAlertLogsOlderThan(ALERT_LOG_RETENTION_MS);
-      const remote = await fetchAlertLogs(MAX_ALERT_LOGS);
+    let pollTimer = null;
+
+    const applyRemote = (remote, startedAt) => {
       if (cancelled) return;
       if (remote.length) {
         alertSeqRef.current = Math.max(
@@ -214,10 +217,49 @@ export function useMqtt() {
           ...remote.map((log) => Number(log.total) || 0),
         );
       }
-      setAlertLogs((prev) => mergeAlertLogs(prev, remote));
+      setAlertLogs((prev) => {
+        const remoteIds = new Set(remote.map((log) => log.id));
+        const notYetPersisted = prev.filter(
+          (log) =>
+            !remoteIds.has(log.id) &&
+            alertTimestamp(log) > startedAt - ALERT_SYNC_GRACE_MS,
+        );
+        return mergeAlertLogs(remote, notYetPersisted);
+      });
+    };
+
+    const sync = async () => {
+      const startedAt = Date.now();
+      const remote = await fetchAlertLogs(MAX_ALERT_LOGS);
+      applyRemote(remote, startedAt);
+    };
+
+    const unsubscribe = subscribeAlertLogChanges({
+      onUpsert: (log) => {
+        if (cancelled) return;
+        setAlertLogs((prev) => {
+          const rest = prev.filter((item) => item.id !== log.id);
+          return mergeAlertLogs([log, ...rest]);
+        });
+      },
+      onDelete: (row) => {
+        if (cancelled || !row?.id) return;
+        setAlertLogs((prev) => prev.filter((item) => item.id !== row.id));
+      },
+    });
+
+    (async () => {
+      await pruneAlertLogsOlderThan(ALERT_LOG_RETENTION_MS);
+      if (cancelled) return;
+      await sync();
+      if (cancelled) return;
+      pollTimer = setInterval(sync, ALERT_SYNC_INTERVAL_MS);
     })();
+
     return () => {
       cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      unsubscribe();
     };
   }, []);
 

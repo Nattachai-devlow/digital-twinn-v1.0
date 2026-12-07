@@ -261,3 +261,32 @@ export async function pruneAuditLogsOlderThan(retentionMs = LOG_RETENTION_MS) {
   }
   return true;
 }
+
+function subscribeTable(table, handlers, mapper) {
+  if (!supabase) return () => {};
+  const channel = supabase
+    .channel(`realtime-${table}-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table },
+      (payload) => {
+        if (payload.eventType === "DELETE") {
+          handlers.onDelete?.(payload.old ?? {});
+        } else if (payload.new) {
+          handlers.onUpsert?.(mapper(payload.new), payload.eventType);
+        }
+      },
+    )
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+export function subscribeAlertLogChanges(handlers = {}) {
+  return subscribeTable(ALERT_TABLE, handlers, alertFromRow);
+}
+
+export function subscribeAuditLogChanges(handlers = {}) {
+  return subscribeTable(AUDIT_TABLE, handlers, auditFromRow);
+}

@@ -7,6 +7,7 @@ import {
   insertAuditLogs,
   isSupabaseConfigured,
   pruneAuditLogsOlderThan,
+  subscribeAuditLogChanges,
 } from "../services/logService";
 
 const MAX_ENTRIES = 400;
@@ -15,6 +16,8 @@ const FLUSH_MS = 120;
 const PERSIST_MS = 2000;
 const PERSIST_BATCH = 40;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
+const SYNC_INTERVAL_MS = 4000;
+const SYNC_GRACE_MS = 5000;
 const textEncoder =
   typeof TextEncoder === "undefined" ? null : new TextEncoder();
 
@@ -30,6 +33,7 @@ let persistTimer = null;
 let persistInFlight = false;
 let persistGeneration = 0;
 let historyPromise = null;
+let remoteSyncStarted = false;
 
 function isExpired(ts) {
   return !Number.isFinite(ts) || Date.now() - ts > RETENTION_MS;
@@ -110,9 +114,56 @@ async function flushPersist() {
   }
 }
 
+function applyRemoteAudit(remote, startedAt) {
+  const remoteIds = new Set(remote.map((entry) => entry.id));
+  const notYetPersisted = [...entries, ...pendingEntries].filter(
+    (entry) =>
+      !remoteIds.has(entry.id) &&
+      Number(entry.ts) > startedAt - SYNC_GRACE_MS,
+  );
+  const byId = new Map();
+  [...remote, ...notYetPersisted].forEach((entry) => {
+    if (!entry?.id || isExpired(Number(entry.ts))) return;
+    if (!byId.has(entry.id)) byId.set(entry.id, entry);
+  });
+  entries = Array.from(byId.values())
+    .sort((a, b) => Number(b.ts) - Number(a.ts))
+    .slice(0, MAX_ENTRIES);
+  listeners.forEach((fn) => fn());
+}
+
+async function syncBrokerLogs() {
+  const startedAt = Date.now();
+  const remote = await fetchAuditLogs(MAX_ENTRIES);
+  applyRemoteAudit(remote, startedAt);
+}
+
+function startRemoteSync() {
+  if (!isSupabaseConfigured || remoteSyncStarted) return;
+  remoteSyncStarted = true;
+  setInterval(syncBrokerLogs, SYNC_INTERVAL_MS);
+  subscribeAuditLogChanges({
+    onUpsert: (entry) => {
+      if (!entry?.id) return;
+      entries = [entry, ...entries.filter((item) => item.id !== entry.id)]
+        .sort((a, b) => Number(b.ts) - Number(a.ts))
+        .slice(0, MAX_ENTRIES);
+      listeners.forEach((fn) => fn());
+    },
+    onDelete: (row) => {
+      if (!row?.id) return;
+      entries = entries.filter((item) => item.id !== row.id);
+      pendingEntries = pendingEntries.filter((item) => item.id !== row.id);
+      persistQueue = persistQueue.filter((item) => item.id !== row.id);
+      listeners.forEach((fn) => fn());
+    },
+  });
+}
+
 export async function loadBrokerLogHistory() {
   if (!isSupabaseConfigured) return;
   pruneExpiredEntries();
+  startRemoteSync();
   if (historyLoaded) {
     listeners.forEach((fn) => fn());
     return;
