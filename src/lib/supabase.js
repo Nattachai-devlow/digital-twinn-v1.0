@@ -11,6 +11,10 @@ if (url && anonKey) {
   } catch (error) {
     console.warn("[Supabase] Unable to initialise client:", error?.message || error);
   }
+} else {
+  console.warn(
+    "[Supabase] Not configured: REACT_APP_SUPABASE_URL / REACT_APP_SUPABASE_ANON_KEY missing at build time. Logs will not be persisted.",
+  );
 }
 
 export const supabase = client;
