@@ -264,22 +264,29 @@ export async function pruneAuditLogsOlderThan(retentionMs = LOG_RETENTION_MS) {
 
 function subscribeTable(table, handlers, mapper) {
   if (!supabase) return () => {};
-  const channel = supabase
-    .channel(`realtime-${table}-${Date.now()}-${Math.random().toString(36).slice(2)}`)
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table },
-      (payload) => {
-        if (payload.eventType === "DELETE") {
-          handlers.onDelete?.(payload.old ?? {});
-        } else if (payload.new) {
-          handlers.onUpsert?.(mapper(payload.new), payload.eventType);
-        }
-      },
-    )
-    .subscribe();
+  let channel = null;
+  try {
+    channel = supabase
+      .channel(
+        `realtime-${table}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            handlers.onDelete?.(payload.old ?? {});
+          } else if (payload.new) {
+            handlers.onUpsert?.(mapper(payload.new), payload.eventType);
+          }
+        },
+      )
+      .subscribe();
+  } catch (error) {
+    warnOnce(`realtime ${table}`, error);
+  }
   return () => {
-    supabase.removeChannel(channel);
+    if (channel) supabase.removeChannel(channel);
   };
 }
 

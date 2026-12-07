@@ -30,7 +30,6 @@ const NO_DATA_MS = SENSOR_STALE_MS;
 const MAX_ALERT_LOGS = 500;
 const ALERT_LOG_RETENTION_MS = 24 * 60 * 60 * 1000;
 const ALERT_SYNC_INTERVAL_MS = 4000;
-const ALERT_SYNC_GRACE_MS = 5000;
 const alertDateFmt = new Intl.DateTimeFormat("th-TH", {
   day: "2-digit",
   month: "short",
@@ -203,13 +202,14 @@ export function useMqtt() {
   const [alertLogs, setAlertLogs] = useState([]);
   const alertStateRef = useRef(new Map());
   const alertSeqRef = useRef(0);
+  const pendingAlertIdsRef = useRef(new Set());
 
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
     let cancelled = false;
     let pollTimer = null;
 
-    const applyRemote = (remote, startedAt) => {
+    const applyRemote = (remote) => {
       if (cancelled) return;
       if (remote.length) {
         alertSeqRef.current = Math.max(
@@ -222,16 +222,15 @@ export function useMqtt() {
         const notYetPersisted = prev.filter(
           (log) =>
             !remoteIds.has(log.id) &&
-            alertTimestamp(log) > startedAt - ALERT_SYNC_GRACE_MS,
+            pendingAlertIdsRef.current.has(log.id),
         );
         return mergeAlertLogs(remote, notYetPersisted);
       });
     };
 
     const sync = async () => {
-      const startedAt = Date.now();
       const remote = await fetchAlertLogs(MAX_ALERT_LOGS);
-      applyRemote(remote, startedAt);
+      applyRemote(remote);
     };
 
     const unsubscribe = subscribeAlertLogChanges({
@@ -985,7 +984,13 @@ export function useMqtt() {
         [...[...newLogs].reverse(), ...prev].slice(0, MAX_ALERT_LOGS),
       );
       newLogs.forEach(publishAlert);
-      if (isSupabaseConfigured) insertAlertLogs(newLogs);
+      if (isSupabaseConfigured) {
+        const ids = newLogs.map((log) => log.id);
+        ids.forEach((id) => pendingAlertIdsRef.current.add(id));
+        insertAlertLogs(newLogs).finally(() => {
+          ids.forEach((id) => pendingAlertIdsRef.current.delete(id));
+        });
+      }
     }
   }, [sensorDataWithRooms, publishAlert]);
 
