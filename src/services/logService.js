@@ -4,7 +4,11 @@ export { isSupabaseConfigured };
 
 const ALERT_TABLE = "alert_logs";
 const AUDIT_TABLE = "audit_logs";
+const LOG_RETENTION_MS = 24 * 60 * 60 * 1000;
 const warned = new Set();
+
+const retentionCutoffIso = () =>
+  new Date(Date.now() - LOG_RETENTION_MS).toISOString();
 
 function warnOnce(key, error) {
   if (warned.has(key)) return;
@@ -119,6 +123,7 @@ export async function fetchAlertLogs(limit = 500) {
   const { data, error } = await supabase
     .from(ALERT_TABLE)
     .select("*")
+    .gte("created_at", retentionCutoffIso())
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) {
@@ -181,11 +186,26 @@ export async function clearAlertLogs() {
   return true;
 }
 
+export async function pruneAlertLogsOlderThan(retentionMs = LOG_RETENTION_MS) {
+  if (!supabase) return false;
+  const cutoff = new Date(Date.now() - retentionMs).toISOString();
+  const { error } = await supabase
+    .from(ALERT_TABLE)
+    .delete()
+    .lt("created_at", cutoff);
+  if (error) {
+    warnOnce("prune alert logs", error);
+    return false;
+  }
+  return true;
+}
+
 export async function fetchAuditLogs(limit = 400) {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from(AUDIT_TABLE)
     .select("*")
+    .gte("created_at", retentionCutoffIso())
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) {
@@ -223,6 +243,20 @@ export async function clearAuditLogs() {
   const { error } = await supabase.from(AUDIT_TABLE).delete().neq("id", "");
   if (error) {
     warnOnce("clear audit logs", error);
+    return false;
+  }
+  return true;
+}
+
+export async function pruneAuditLogsOlderThan(retentionMs = LOG_RETENTION_MS) {
+  if (!supabase) return false;
+  const cutoff = new Date(Date.now() - retentionMs).toISOString();
+  const { error } = await supabase
+    .from(AUDIT_TABLE)
+    .delete()
+    .lt("created_at", cutoff);
+  if (error) {
+    warnOnce("prune audit logs", error);
     return false;
   }
   return true;

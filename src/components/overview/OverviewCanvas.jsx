@@ -216,7 +216,6 @@ export default function OverviewCanvas({
   alertLogs,
   onAcknowledgeAlerts,
   onDeleteAlertLog,
-  onClearAlertLogs,
 }) {
   const [selectedId, setSelectedId] = useState("master");
   const [cctvId, setCctvId] = useState(null);
@@ -301,7 +300,7 @@ export default function OverviewCanvas({
       >
         <RoomLegend selectedId={selectedId} onSelect={handleSelect} />
         <OutdoorPmCard pmHistory={pmHistory} connected={connected} />
-        <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} onAcknowledge={onAcknowledgeAlerts} onDelete={onDeleteAlertLog} onClear={onClearAlertLogs} />
+              <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} onAcknowledge={onAcknowledgeAlerts} onDelete={onDeleteAlertLog} />
       </Box>
 
       <Box

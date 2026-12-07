@@ -13,10 +13,8 @@ import {
 import { useTheme } from "@mui/material/styles";
 import TerminalIcon from "@mui/icons-material/Terminal";
 import SearchIcon from "@mui/icons-material/Search";
-import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
-  clearBrokerLog,
   deleteBrokerLogEntry,
   getBrokerStatus,
   loadBrokerLogHistory,
@@ -428,23 +426,17 @@ function AuditLogPanel() {
           );
         })}
         <Box sx={{ flexGrow: 1 }} />
-        <Tooltip title="Clear broker log">
-          <IconButton
-            size="small"
-            onClick={clearBrokerLog}
-            sx={{
-              p: 0.35,
-              color: "text.secondary",
-              border: "1px solid rgba(255,255,255,0.12)",
-              "&:hover": {
-                color: theme.palette.primary.light,
-                borderColor: "rgba(var(--accent-rgb),0.5)",
-              },
-            }}
-          >
-            <DeleteSweepIcon sx={{ fontSize: 14 }} />
-          </IconButton>
-        </Tooltip>
+        <Typography
+          sx={{
+            fontSize: 7.5,
+            fontWeight: 800,
+            letterSpacing: "0.4px",
+            color: "text.disabled",
+            fontFamily: MONO,
+          }}
+        >
+          AUTO 1D
+        </Typography>
       </Stack>
 
       <Box sx={{ px: 1.5, py: 0.8, flexShrink: 0 }}>

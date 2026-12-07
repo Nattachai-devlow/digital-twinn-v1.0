@@ -7,7 +7,6 @@ import InsightsIcon from "@mui/icons-material/Insights";
 import BoltIcon from "@mui/icons-material/Bolt";
 import SettingsIcon from "@mui/icons-material/Settings";
 import SettingsInputAntennaIcon from "@mui/icons-material/SettingsInputAntenna";
-import SettingsEthernetIcon from "@mui/icons-material/SettingsEthernet";
 import TuneIcon from "@mui/icons-material/Tune";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { useSettings } from "../../context/SettingsContext";
@@ -64,7 +63,6 @@ export default function MainNav({
   value,
   onChange,
   settingsActive = false,
-  onOpenNetworkConfig,
   onOpenMqttConfig,
   onOpenSystemSettings,
 }) {
@@ -75,11 +73,6 @@ export default function MainNav({
   const highlightSetting = settingsActive || settingsOpen;
 
   const closeSettings = () => setSettingsAnchor(null);
-
-  const handleNetworkConfig = () => {
-    closeSettings();
-    if (onOpenNetworkConfig) onOpenNetworkConfig();
-  };
 
   const handleMqttConfig = () => {
     closeSettings();
@@ -115,48 +108,60 @@ export default function MainNav({
         overflow: "hidden",
       }}
     >
-      {/* Brand — พื้นหลังสีแดงเข้ม ตัดเฉียงขวา */}
-      <Box
+      {/* Brand â€” à¸žà¸·à¹‰à¸™à¸«à¸¥à¸±à¸‡à¸ªà¸µà¹à¸”à¸‡à¹€à¸‚à¹‰à¸¡ à¸•à¸±à¸”à¹€à¸‰à¸µà¸¢à¸‡à¸‚à¸§à¸² */}      <Box
         sx={{
           alignSelf: "stretch",
-          width: { xs: 104, sm: 148, md: 220, lg: 252 },
+          width: { xs: 120, sm: 176, md: 252, lg: 286 },
           flexShrink: 0,
           display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          pl: { xs: 1.5, md: 3 },
+          alignItems: "center",
+          gap: { xs: 0.75, md: 1.25 },
+          pl: { xs: 1.25, md: 2.25 },
           pr: { xs: 2.5, md: 4 },
           backgroundColor: `${NAV_RED} !important`,
           clipPath: "polygon(0 0, calc(100% - 22px) 0, 100% 100%, 0 100%)",
         }}
       >
-        <Typography
+        <Box
+          component="img"
+          src="/logo.svg"
+          alt="IoT Digital Twinn Smrth"
           sx={{
-            fontFamily: NAV_FONT,
-            fontSize: { xs: 11, sm: 13, md: 17 },
-            fontWeight: 900,
-            lineHeight: 1.05,
-            letterSpacing: { xs: "1px", md: "2px" },
-            color: "#ffffff !important",
-            whiteSpace: "nowrap",
+            width: { xs: 28, md: 36 },
+            height: { xs: 28, md: 36 },
+            flexShrink: 0,
+            filter: "drop-shadow(0 0 6px rgba(0,0,0,0.45))",
           }}
-        >
-          DIGITAL TWIN
-        </Typography>
-        <Typography
-          sx={{
-            fontFamily: NAV_FONT,
-            fontSize: 9,
-            fontWeight: 700,
-            lineHeight: 1.4,
-            letterSpacing: "2.2px",
-            color: "rgba(255, 255, 255, 0.85) !important",
-            whiteSpace: "nowrap",
-            display: { xs: "none", sm: "block" },
-          }}
-        >
-          SMART HOME IoT
-        </Typography>
+        />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            sx={{
+              fontFamily: NAV_FONT,
+              fontSize: { xs: 10, sm: 12, md: 16 },
+              fontWeight: 900,
+              lineHeight: 1.05,
+              letterSpacing: { xs: "0.8px", md: "1.6px" },
+              color: "#ffffff !important",
+              whiteSpace: "nowrap",
+            }}
+          >
+            DIGITAL TWINN
+          </Typography>
+          <Typography
+            sx={{
+              fontFamily: NAV_FONT,
+              fontSize: 9,
+              fontWeight: 700,
+              lineHeight: 1.4,
+              letterSpacing: "2px",
+              color: "rgba(255, 255, 255, 0.85) !important",
+              whiteSpace: "nowrap",
+              display: { xs: "none", sm: "block" },
+            }}
+          >
+            SMRTH IoT
+          </Typography>
+        </Box>
       </Box>
 
       {/* Navigation Tabs */}
@@ -315,21 +320,6 @@ export default function MainNav({
         }}
       >
         <MenuItem
-          onClick={handleNetworkConfig}
-          sx={{
-            fontFamily: NAV_FONT,
-            fontSize: 13,
-            fontWeight: 700,
-            gap: 1.5,
-            py: 1.25,
-            "&:hover": { backgroundColor: `rgba(${accent.rgb}, 0.2)` },
-          }}
-        >
-          <SettingsEthernetIcon sx={{ fontSize: 18, color: NAV_RED }} />
-          {t("networkConfig")}
-        </MenuItem>
-        <Divider sx={{ borderColor: "#27272A", my: "0 !important" }} />
-        <MenuItem
           onClick={handleMqttConfig}
           sx={{
             fontFamily: NAV_FONT,
@@ -362,3 +352,4 @@ export default function MainNav({
     </Box>
   );
 }
+

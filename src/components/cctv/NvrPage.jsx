@@ -24,11 +24,18 @@ import {
   STREAM_CAMS_DISABLED_KEY,
 } from "../../config/cctvConfig";
 
+const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
 function formatTime(d) {
-  const p = (n) => String(n).padStart(2, "0");
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(
-    d.getHours()
-  )}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  return timeFormatter.format(d).replace(",", "");
 }
 
 function loadDisabled() {
@@ -42,7 +49,7 @@ function loadDisabled() {
 }
 
 // ---------- หน้าจอสตรีมกล้อง 1 ตัว ----------
-function StreamScreen({ cam, disabled, nowText, onToggleDisabled }) {
+function StreamScreen({ cam, disabled, now, onToggleDisabled }) {
   return (
     <Paper
       className="hud-frame hud-sweep"
@@ -213,6 +220,8 @@ function StreamScreen({ cam, disabled, nowText, onToggleDisabled }) {
         </Typography>
 
         <Typography
+          component="time"
+          dateTime={now.toISOString()}
           variant="caption"
           className="data-readout"
           sx={{
@@ -225,7 +234,7 @@ function StreamScreen({ cam, disabled, nowText, onToggleDisabled }) {
             textShadow: "0 1px 3px rgba(0, 0, 0, 0.9)",
           }}
         >
-          {nowText}
+          {formatTime(now)}
         </Typography>
       </Box>
 
@@ -279,8 +288,14 @@ export default function NvrPage() {
   const streamsRef = useRef(null);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
+    let timerId;
+    const syncClock = () => {
+      const current = new Date();
+      setNow(current);
+      timerId = setTimeout(syncClock, 1000 - (current.getTime() % 1000) + 20);
+    };
+    syncClock();
+    return () => clearTimeout(timerId);
   }, []);
 
   useEffect(() => {
@@ -392,6 +407,24 @@ export default function NvrPage() {
             }}
           />
           <Box sx={{ flexGrow: 1 }} />
+          <Box sx={{ textAlign: "right", lineHeight: 1 }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", fontSize: 8, fontWeight: 700, letterSpacing: "1px" }}
+            >
+              PC TIME
+            </Typography>
+            <Typography
+              component="time"
+              dateTime={now.toISOString()}
+              variant="caption"
+              className="data-readout"
+              sx={{ fontSize: 11, fontWeight: 700, color: "text.primary" }}
+            >
+              {nowText}
+            </Typography>
+          </Box>
           <Typography
             variant="caption"
             color="text.secondary"
@@ -557,7 +590,7 @@ export default function NvrPage() {
               key={cam.id}
               cam={cam}
               disabled={disabledIds.has(cam.id)}
-              nowText={nowText}
+              now={now}
               onToggleDisabled={toggleDisabled}
             />
           ))}

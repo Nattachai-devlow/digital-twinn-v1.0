@@ -1,17 +1,16 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 export const ACCENT_THEMES = [
-  { id: "red", name: { en: "Crimson Red", th: "แดงคริมสัน" }, main: "#e11d2e", light: "#ff4d5a", dark: "#8b0f1c", rgb: "225, 29, 46" },
-  { id: "orange", name: { en: "Deep Orange", th: "ส้มเข้ม" }, main: "#ea580c", light: "#fb923c", dark: "#9a3412", rgb: "234, 88, 12" },
-  { id: "green", name: { en: "Emerald Green", th: "เขียวมรกต" }, main: "#10b981", light: "#34d399", dark: "#065f46", rgb: "16, 185, 129" },
-  { id: "mono", name: { en: "Mono White", th: "ขาวดำ" }, main: "#e4e4e7", light: "#ffffff", dark: "#71717a", rgb: "228, 228, 231" },
-  { id: "purple", name: { en: "Deep Purple", th: "ม่วงเข้ม" }, main: "#9333ea", light: "#c084fc", dark: "#581c87", rgb: "147, 51, 234" },
+  { id: "red", name: { en: "Crimson Red", th: "à¹à¸”à¸‡à¸„à¸£à¸´à¸¡à¸ªà¸±à¸™" }, main: "#e11d2e", light: "#ff4d5a", dark: "#8b0f1c", rgb: "225, 29, 46" },
+  { id: "orange", name: { en: "Deep Orange", th: "à¸ªà¹‰à¸¡à¹€à¸‚à¹‰à¸¡" }, main: "#ea580c", light: "#fb923c", dark: "#9a3412", rgb: "234, 88, 12" },
+  { id: "green", name: { en: "Emerald Green", th: "à¹€à¸‚à¸µà¸¢à¸§à¸¡à¸£à¸à¸•" }, main: "#10b981", light: "#34d399", dark: "#065f46", rgb: "16, 185, 129" },
+  { id: "mono", name: { en: "Mono White", th: "à¸‚à¸²à¸§à¸”à¸³" }, main: "#e4e4e7", light: "#ffffff", dark: "#71717a", rgb: "228, 228, 231" },
+  { id: "purple", name: { en: "Deep Purple", th: "à¸¡à¹ˆà¸§à¸‡à¹€à¸‚à¹‰à¸¡" }, main: "#9333ea", light: "#c084fc", dark: "#581c87", rgb: "147, 51, 234" },
 ];
 
 const DICT = {
   en: {
-    overview: "Overview", security: "Security", incidents: "Incidents", energy: "Energy", setting: "Setting",
-    networkConfig: "Network Configuration", mqttConfig: "MQTT Config", system: "System",
+    overview: "Overview", security: "Security", incidents: "Incidents", energy: "Energy", setting: "Setting",mqttConfig: "MQTT Config", system: "System",
     language: "Language", themeColor: "Theme Color", thai: "Thai", english: "English",
     systemSettings: "System Settings", close: "Close",
     outdoorAir: "OUTDOOR AIR QUALITY", totalEvents: "TOTAL EVENTS", alerts: "ALERTS", warnings: "WARNINGS",
@@ -23,29 +22,28 @@ const DICT = {
     confirmClearAlerts: "Delete all alert logs? This cannot be undone.",
     retention1d: "Logs kept for 1 day",
     energyFlow: "ENERGY FLOW", openFullEnergy: "Open full energy dashboard",
-    roomZones: "ROOM ZONES", dragRotateClick: "Drag to rotate • Click room to highlight",
+    roomZones: "ROOM ZONES", dragRotateClick: "Drag to rotate â€¢ Click room to highlight",
     voltage: "VOLTAGE", current: "CURRENT", power: "POWER", energyKwh: "ENERGY",
-    digitalTwin: "DIGITAL TWIN · 3D PREVIEW", envTelemetry: "ENVIRONMENT TELEMETRY",
+    digitalTwin: "DIGITAL TWIN Â· 3D PREVIEW", envTelemetry: "ENVIRONMENT TELEMETRY",
     roomClimateDetail: "ROOM CLIMATE DETAIL",
   },
   th: {
-    overview: "ภาพรวม", security: "Security", incidents: "เหตุการณ์", energy: "พลังงาน", setting: "ตั้งค่า",
-    networkConfig: "ตั้งค่าเครือข่าย", mqttConfig: "ตั้งค่า MQTT", system: "ระบบ",
-    language: "ภาษา", themeColor: "สีธีม", thai: "ไทย", english: "อังกฤษ",
-    systemSettings: "ตั้งค่าระบบ", close: "ปิด",
-    outdoorAir: "คุณภาพอากาศภายนอก", totalEvents: "เหตุการณ์ทั้งหมด", alerts: "แจ้งเตือน", warnings: "คำเตือน",
-    alertRadar: "เรดาร์แจ้งเตือน", logs: "รายการ", alert: "แจ้งเตือน", warn: "เตือน", total: "ทั้งหมด",
-    deviceEventTotals: "จำนวนเหตุการณ์ตามอุปกรณ์", alertLocationMonitor: "จอมอนิเตอร์ตำแหน่งแจ้งเตือน",
-    events: "เหตุการณ์", expand: "ขยาย", closeEsc: "ปิด (Esc)",
-    acknowledge: "รับทราบ", clearAll: "ลบทั้งหมด", cancel: "ยกเลิก",
-    clearAlertLog: "ล้าง Alert Log",
-    confirmClearAlerts: "ลบ alert log ทั้งหมดหรือไม่? การลบไม่สามารถย้อนกลับได้",
-    retention1d: "เก็บ log ย้อนหลัง 1 วัน",
-    energyFlow: "การไหลของพลังงาน", openFullEnergy: "เปิดแดชบอร์ดพลังงานแบบเต็ม",
-    roomZones: "โซนห้อง", dragRotateClick: "ลากเพื่อหมุน • คลิกห้องเพื่อไฮไลต์",
-    voltage: "แรงดัน", current: "กระแส", power: "กำลังไฟ", energyKwh: "พลังงานสะสม",
-    digitalTwin: "ดิจิทัลทวิน · พรีวิว 3D", envTelemetry: "ข้อมูลสิ่งแวดล้อม",
-    roomClimateDetail: "รายละเอียดสภาพอากาศรายห้อง",
+    overview: "à¸ à¸²à¸žà¸£à¸§à¸¡", security: "Security", incidents: "à¹€à¸«à¸•à¸¸à¸à¸²à¸£à¸“à¹Œ", energy: "à¸žà¸¥à¸±à¸‡à¸‡à¸²à¸™", setting: "à¸•à¸±à¹‰à¸‡à¸„à¹ˆà¸²",mqttConfig: "à¸•à¸±à¹‰à¸‡à¸„à¹ˆà¸² MQTT", system: "à¸£à¸°à¸šà¸š",
+    language: "à¸ à¸²à¸©à¸²", themeColor: "à¸ªà¸µà¸˜à¸µà¸¡", thai: "à¹„à¸—à¸¢", english: "à¸­à¸±à¸‡à¸à¸¤à¸©",
+    systemSettings: "à¸•à¸±à¹‰à¸‡à¸„à¹ˆà¸²à¸£à¸°à¸šà¸š", close: "à¸›à¸´à¸”",
+    outdoorAir: "à¸„à¸¸à¸“à¸ à¸²à¸žà¸­à¸²à¸à¸²à¸¨à¸ à¸²à¸¢à¸™à¸­à¸", totalEvents: "à¹€à¸«à¸•à¸¸à¸à¸²à¸£à¸“à¹Œà¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”", alerts: "à¹à¸ˆà¹‰à¸‡à¹€à¸•à¸·à¸­à¸™", warnings: "à¸„à¸³à¹€à¸•à¸·à¸­à¸™",
+    alertRadar: "à¹€à¸£à¸”à¸²à¸£à¹Œà¹à¸ˆà¹‰à¸‡à¹€à¸•à¸·à¸­à¸™", logs: "à¸£à¸²à¸¢à¸à¸²à¸£", alert: "à¹à¸ˆà¹‰à¸‡à¹€à¸•à¸·à¸­à¸™", warn: "à¹€à¸•à¸·à¸­à¸™", total: "à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”",
+    deviceEventTotals: "à¸ˆà¸³à¸™à¸§à¸™à¹€à¸«à¸•à¸¸à¸à¸²à¸£à¸“à¹Œà¸•à¸²à¸¡à¸­à¸¸à¸›à¸à¸£à¸“à¹Œ", alertLocationMonitor: "à¸ˆà¸­à¸¡à¸­à¸™à¸´à¹€à¸•à¸­à¸£à¹Œà¸•à¸³à¹à¸«à¸™à¹ˆà¸‡à¹à¸ˆà¹‰à¸‡à¹€à¸•à¸·à¸­à¸™",
+    events: "à¹€à¸«à¸•à¸¸à¸à¸²à¸£à¸“à¹Œ", expand: "à¸‚à¸¢à¸²à¸¢", closeEsc: "à¸›à¸´à¸” (Esc)",
+    acknowledge: "à¸£à¸±à¸šà¸—à¸£à¸²à¸š", clearAll: "à¸¥à¸šà¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”", cancel: "à¸¢à¸à¹€à¸¥à¸´à¸",
+    clearAlertLog: "à¸¥à¹‰à¸²à¸‡ Alert Log",
+    confirmClearAlerts: "à¸¥à¸š alert log à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”à¸«à¸£à¸·à¸­à¹„à¸¡à¹ˆ? à¸à¸²à¸£à¸¥à¸šà¹„à¸¡à¹ˆà¸ªà¸²à¸¡à¸²à¸£à¸–à¸¢à¹‰à¸­à¸™à¸à¸¥à¸±à¸šà¹„à¸”à¹‰",
+    retention1d: "à¹€à¸à¹‡à¸š log à¸¢à¹‰à¸­à¸™à¸«à¸¥à¸±à¸‡ 1 à¸§à¸±à¸™",
+    energyFlow: "à¸à¸²à¸£à¹„à¸«à¸¥à¸‚à¸­à¸‡à¸žà¸¥à¸±à¸‡à¸‡à¸²à¸™", openFullEnergy: "à¹€à¸›à¸´à¸”à¹à¸”à¸Šà¸šà¸­à¸£à¹Œà¸”à¸žà¸¥à¸±à¸‡à¸‡à¸²à¸™à¹à¸šà¸šà¹€à¸•à¹‡à¸¡",
+    roomZones: "à¹‚à¸‹à¸™à¸«à¹‰à¸­à¸‡", dragRotateClick: "à¸¥à¸²à¸à¹€à¸žà¸·à¹ˆà¸­à¸«à¸¡à¸¸à¸™ â€¢ à¸„à¸¥à¸´à¸à¸«à¹‰à¸­à¸‡à¹€à¸žà¸·à¹ˆà¸­à¹„à¸®à¹„à¸¥à¸•à¹Œ",
+    voltage: "à¹à¸£à¸‡à¸”à¸±à¸™", current: "à¸à¸£à¸°à¹à¸ª", power: "à¸à¸³à¸¥à¸±à¸‡à¹„à¸Ÿ", energyKwh: "à¸žà¸¥à¸±à¸‡à¸‡à¸²à¸™à¸ªà¸°à¸ªà¸¡",
+    digitalTwin: "à¸”à¸´à¸ˆà¸´à¸—à¸±à¸¥à¸—à¸§à¸´à¸™ Â· à¸žà¸£à¸µà¸§à¸´à¸§ 3D", envTelemetry: "à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸ªà¸´à¹ˆà¸‡à¹à¸§à¸”à¸¥à¹‰à¸­à¸¡",
+    roomClimateDetail: "à¸£à¸²à¸¢à¸¥à¸°à¹€à¸­à¸µà¸¢à¸”à¸ªà¸ à¸²à¸žà¸­à¸²à¸à¸²à¸¨à¸£à¸²à¸¢à¸«à¹‰à¸­à¸‡",
   },
 };
 
@@ -89,3 +87,4 @@ export function useSettings() {
   if (!ctx) throw new Error("useSettings must be used within SettingsProvider");
   return ctx;
 }
+

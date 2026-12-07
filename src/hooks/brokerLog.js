@@ -2,11 +2,11 @@
 // Broker activity log — captures MQTT traffic (RX/TX) and connection lifecycle.
 import { useSyncExternalStore } from "react";
 import {
-  clearAuditLogs,
   deleteAuditLog,
   fetchAuditLogs,
   insertAuditLogs,
   isSupabaseConfigured,
+  pruneAuditLogsOlderThan,
 } from "../services/logService";
 
 const MAX_ENTRIES = 400;
@@ -14,6 +14,7 @@ const MAX_PAYLOAD = 1200;
 const FLUSH_MS = 120;
 const PERSIST_MS = 2000;
 const PERSIST_BATCH = 40;
+const RETENTION_MS = 24 * 60 * 60 * 1000;
 const textEncoder =
   typeof TextEncoder === "undefined" ? null : new TextEncoder();
 
@@ -28,6 +29,20 @@ let persistQueue = [];
 let persistTimer = null;
 let persistInFlight = false;
 let persistGeneration = 0;
+let historyPromise = null;
+
+function isExpired(ts) {
+  return !Number.isFinite(ts) || Date.now() - ts > RETENTION_MS;
+}
+
+function pruneExpiredEntries() {
+  const before =
+    entries.length + pendingEntries.length + persistQueue.length;
+  entries = entries.filter((entry) => !isExpired(Number(entry.ts)));
+  pendingEntries = pendingEntries.filter((entry) => !isExpired(Number(entry.ts)));
+  persistQueue = persistQueue.filter((entry) => !isExpired(Number(entry.ts)));
+  return before !== entries.length + pendingEntries.length + persistQueue.length;
+}
 
 function updateConnectionState(event) {
   if (event === "CONNECT") connectionState = "CONNECTING";
@@ -77,13 +92,16 @@ async function flushPersist() {
   }
   persistInFlight = true;
   const generation = persistGeneration;
-  const batch = persistQueue.splice(0, Math.min(persistQueue.length, 100));
+  const batch = persistQueue
+    .splice(0, Math.min(persistQueue.length, 100))
+    .filter((entry) => !isExpired(Number(entry.ts)));
+  if (batch.length === 0) {
+    persistInFlight = false;
+    if (persistQueue.length > 0) schedulePersist(250);
+    return;
+  }
   try {
     await insertAuditLogs(batch);
-    if (generation !== persistGeneration) {
-      // The user cleared the log while this batch was in flight.
-      await clearAuditLogs();
-    }
   } finally {
     persistInFlight = false;
     if (generation === persistGeneration && persistQueue.length > 0) {
@@ -93,27 +111,41 @@ async function flushPersist() {
 }
 
 export async function loadBrokerLogHistory() {
-  if (!isSupabaseConfigured || historyLoaded) return;
-  historyLoaded = true;
-  const remote = await fetchAuditLogs(MAX_ENTRIES);
-  if (!remote.length) return;
-
-  if (pendingEntries.length) {
-    if (flushTimer !== null) {
-      clearTimeout(flushTimer);
-      flushTimer = null;
-    }
-    flushPending(false);
+  if (!isSupabaseConfigured) return;
+  pruneExpiredEntries();
+  if (historyLoaded) {
+    listeners.forEach((fn) => fn());
+    return;
   }
+  if (historyPromise) return historyPromise;
 
-  const byId = new Map();
-  [...entries, ...remote].forEach((entry) => {
-    if (!byId.has(entry.id)) byId.set(entry.id, entry);
+  historyPromise = (async () => {
+    await pruneAuditLogsOlderThan(RETENTION_MS);
+    const remote = await fetchAuditLogs(MAX_ENTRIES);
+
+    if (pendingEntries.length) {
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      flushPending(false);
+    }
+
+    const byId = new Map();
+    [...entries, ...remote].forEach((entry) => {
+      if (!entry?.id || isExpired(Number(entry.ts))) return;
+      if (!byId.has(entry.id)) byId.set(entry.id, entry);
+    });
+    entries = Array.from(byId.values())
+      .sort((a, b) => Number(b.ts) - Number(a.ts))
+      .slice(0, MAX_ENTRIES);
+    historyLoaded = true;
+    listeners.forEach((fn) => fn());
+  })().finally(() => {
+    historyPromise = null;
   });
-  entries = Array.from(byId.values())
-    .sort((a, b) => Number(b.ts) - Number(a.ts))
-    .slice(0, MAX_ENTRIES);
-  listeners.forEach((fn) => fn());
+
+  return historyPromise;
 }
 
 export async function deleteBrokerLogEntry(id) {
@@ -197,34 +229,22 @@ export function pushBrokerLog({
   }
 }
 
-export function clearBrokerLog() {
-  if (flushTimer !== null) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
-  if (persistTimer !== null) {
-    clearTimeout(persistTimer);
-    persistTimer = null;
-  }
-  persistGeneration += 1;
-  persistQueue = [];
-  pendingEntries = [];
-  entries = [];
-  listeners.forEach((fn) => fn());
-  if (isSupabaseConfigured) clearAuditLogs();
-}
+// Retention is time-based (1 day). Manual global clear is intentionally disabled.
 
 export function getBrokerStatus() {
   return connectionState;
 }
 
 export function subscribeBrokerLog(fn) {
+  const pruned = pruneExpiredEntries();
   if (pendingEntries.length) {
     if (flushTimer !== null) {
       clearTimeout(flushTimer);
       flushTimer = null;
     }
-    flushPending(true);
+    flushPending(!pruned);
+  } else if (pruned) {
+    listeners.forEach((listener) => listener());
   }
   listeners.add(fn);
   return () => listeners.delete(fn);

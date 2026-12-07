@@ -229,9 +229,12 @@ function EnergyPanel({ sensorData, pzemHistory = [] }) {
   const { t } = useSettings();
   const snapshot = useMemo(
     () => getEnergySnapshot(sensorData?.pzem),
-    [sensorData?.pzem]
+    [sensorData?.pzem],
   );
-  const series = useMemo(() => buildEnergySeries(pzemHistory, 14), [pzemHistory]);
+  const series = useMemo(
+    () => buildEnergySeries(pzemHistory, 14),
+    [pzemHistory],
+  );
   const pzem = snapshot.pzem;
 
   return (
@@ -266,11 +269,11 @@ function EnergyPanel({ sensorData, pzemHistory = [] }) {
             color: snapshot.hasData ? OK_COLOR : "#a3a3a3",
             backgroundColor: withAlpha(
               snapshot.hasData ? OK_COLOR : "#a3a3a3",
-              0.12
+              0.12,
             ),
             border: `1px solid ${withAlpha(
               snapshot.hasData ? OK_COLOR : "#a3a3a3",
-              0.4
+              0.4,
             )}`,
           }}
         />
@@ -343,63 +346,63 @@ function EnergyPanel({ sensorData, pzemHistory = [] }) {
                 No data
               </Box>
             ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={series}
-                margin={{ top: 4, right: 4, left: -22, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient
-                    id="an-energy-power"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor={ENERGY_COLORS.ac}
-                      stopOpacity={0.45}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor={ENERGY_COLORS.ac}
-                      stopOpacity={0.02}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke={withAlpha(ENERGY_COLORS.ac, 0.12)}
-                />
-                <XAxis dataKey="time" hide />
-                <YAxis
-                  tick={{ fontSize: 8, fill: "#8a8a8a" }}
-                  width={40}
-                  stroke={withAlpha(ENERGY_COLORS.ac, 0.25)}
-                />
-                <ReTooltip
-                  contentStyle={TOOLTIP_STYLE}
-                  formatter={(v) => [`${Number(v).toFixed(1)} W`, "AC POWER"]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="ac"
-                  name="AC POWER"
-                  stroke={ENERGY_COLORS.ac}
-                  strokeWidth={1.8}
-                  fill="url(#an-energy-power)"
-                  dot={false}
-                  activeDot={{
-                    r: 3,
-                    fill: ENERGY_COLORS.ac,
-                    stroke: "#0a0a0c",
-                  }}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={series}
+                  margin={{ top: 4, right: 4, left: -22, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient
+                      id="an-energy-power"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor={ENERGY_COLORS.ac}
+                        stopOpacity={0.45}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={ENERGY_COLORS.ac}
+                        stopOpacity={0.02}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={withAlpha(ENERGY_COLORS.ac, 0.12)}
+                  />
+                  <XAxis dataKey="time" hide />
+                  <YAxis
+                    tick={{ fontSize: 8, fill: "#8a8a8a" }}
+                    width={40}
+                    stroke={withAlpha(ENERGY_COLORS.ac, 0.25)}
+                  />
+                  <ReTooltip
+                    contentStyle={TOOLTIP_STYLE}
+                    formatter={(v) => [`${Number(v).toFixed(1)} W`, "AC POWER"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="ac"
+                    name="AC POWER"
+                    stroke={ENERGY_COLORS.ac}
+                    strokeWidth={1.8}
+                    fill="url(#an-energy-power)"
+                    dot={false}
+                    activeDot={{
+                      r: 3,
+                      fill: ENERGY_COLORS.ac,
+                      stroke: "#0a0a0c",
+                    }}
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
             )}
           </Box>
         </Stack>
@@ -717,7 +720,9 @@ function SectionTitle({ icon, title, sub, action, index }) {
           {sub}
         </Typography>
       )}
-      <Divider sx={{ flexGrow: 1, borderColor: "rgba(var(--accent-rgb),0.25)" }} />
+      <Divider
+        sx={{ flexGrow: 1, borderColor: "rgba(var(--accent-rgb),0.25)" }}
+      />
       {action}
     </Stack>
   );
@@ -1295,7 +1300,9 @@ function TelemetryCard({
             className="data-readout"
             sx={{ color: TELEMETRY_GREEN, fontWeight: 800 }}
           >
-            {last === null ? "No data" : `${Number(last).toFixed(digits)} ${unit}`}
+            {last === null
+              ? "No data"
+              : `${Number(last).toFixed(digits)} ${unit}`}
           </Typography>
         </Stack>
         <Stack
@@ -1732,7 +1739,8 @@ function GateMeter({ label, value, unit, color, range, decimals = 1 }) {
             fontWeight: 800,
             lineHeight: 1.4,
             color: safe === null ? "#a3a3a3" : color,
-            textShadow: safe === null ? "none" : `0 0 10px ${withAlpha(color, 0.35)}`,
+            textShadow:
+              safe === null ? "none" : `0 0 10px ${withAlpha(color, 0.35)}`,
           }}
         >
           {safe === null ? "No data" : safe.toFixed(decimals)}
@@ -3172,59 +3180,59 @@ function ClimatePanel({ points, compact = false }) {
               No data
             </Box>
           ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{ top: 10, right: 30, left: 4, bottom: 4 }}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="rgba(255,255,255,0.06)"
-              />
-              <XAxis
-                type="number"
-                dataKey="x"
-                name="Temp"
-                domain={xDomain}
-                unit="°C"
-                tick={{ fontSize: 9, fill: "#8a8a8a" }}
-                stroke={withAlpha(TEMP_COLOR, 0.3)}
-                label={{
-                  value: "°C",
-                  fontSize: 9,
-                  fill: "#8a8a8a",
-                  position: "insideBottomRight",
-                }}
-              />
-              <YAxis
-                type="number"
-                dataKey="y"
-                name="Humidity"
-                domain={yDomain}
-                unit="%"
-                tick={{ fontSize: 9, fill: "#8a8a8a" }}
-                stroke={withAlpha(HUM_COLOR, 0.3)}
-                width={38}
-              />
-              <ZAxis range={[160, 160]} />
-              <ReTooltip
-                cursor={{ strokeDasharray: "3 3" }}
-                content={<ClimatePointTooltip />}
-              />
-              <Scatter
-                data={data}
-                isAnimationActive={false}
-                shape={<ClimateDot />}
-              >
-                {data.map((d) => (
-                  <Cell key={d.name} fill={d.color} />
-                ))}
-                <LabelList
-                  dataKey="name"
-                  position="right"
-                  fill="#d4d4d4"
-                  fontSize={9}
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart margin={{ top: 10, right: 30, left: 4, bottom: 4 }}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="rgba(255,255,255,0.06)"
                 />
-              </Scatter>
-            </ScatterChart>
-          </ResponsiveContainer>
+                <XAxis
+                  type="number"
+                  dataKey="x"
+                  name="Temp"
+                  domain={xDomain}
+                  unit="°C"
+                  tick={{ fontSize: 9, fill: "#8a8a8a" }}
+                  stroke={withAlpha(TEMP_COLOR, 0.3)}
+                  label={{
+                    value: "°C",
+                    fontSize: 9,
+                    fill: "#8a8a8a",
+                    position: "insideBottomRight",
+                  }}
+                />
+                <YAxis
+                  type="number"
+                  dataKey="y"
+                  name="Humidity"
+                  domain={yDomain}
+                  unit="%"
+                  tick={{ fontSize: 9, fill: "#8a8a8a" }}
+                  stroke={withAlpha(HUM_COLOR, 0.3)}
+                  width={38}
+                />
+                <ZAxis range={[160, 160]} />
+                <ReTooltip
+                  cursor={{ strokeDasharray: "3 3" }}
+                  content={<ClimatePointTooltip />}
+                />
+                <Scatter
+                  data={data}
+                  isAnimationActive={false}
+                  shape={<ClimateDot />}
+                >
+                  {data.map((d) => (
+                    <Cell key={d.name} fill={d.color} />
+                  ))}
+                  <LabelList
+                    dataKey="name"
+                    position="right"
+                    fill="#d4d4d4"
+                    fontSize={9}
+                  />
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
           )}
         </Box>
       </Box>
@@ -3755,7 +3763,9 @@ export default function AnalyticsPage({
 
           <SectionTitle
             index="04"
-            icon={<ElectricMeterIcon sx={{ fontSize: 16, color: "primary.main" }} />}
+            icon={
+              <ElectricMeterIcon sx={{ fontSize: 16, color: "primary.main" }} />
+            }
             title={`${t("energyFlow")} · PZEM AC`}
             sub="แบบ Drawing 2D จริง • เส้น AC/DC • ค่า AC เท่านั้น"
             action={
@@ -3805,7 +3815,15 @@ export default function AnalyticsPage({
             ))}
           </Box>
 
-          <AlertLogPanel logs={alertLogs} sensorData={sensorData} leds={leds} isDay={isDay} onAcknowledge={onAcknowledgeAlerts} onDelete={onDeleteAlertLog} onClear={onClearAlertLogs} />
+          <AlertLogPanel
+            logs={alertLogs}
+            sensorData={sensorData}
+            leds={leds}
+            isDay={isDay}
+            onAcknowledge={onAcknowledgeAlerts}
+            onDelete={onDeleteAlertLog}
+            onClear={onClearAlertLogs}
+          />
         </Box>
       </Box>
     </Box>

@@ -333,8 +333,10 @@ export default function MonitorPage({
       sx={{
         position: "relative",
         inset: 0,
-        height: "100vh",
-        overflowY: "auto",
+        height: "100%",
+        minHeight: 820,
+        minWidth: 1440,
+        overflow: "auto",
         backgroundColor: "#0b0b0d",
         p: 2,
       }}

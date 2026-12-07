@@ -3,7 +3,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
-import { Paper, Box, Typography, Stack, Chip, Divider, Tooltip, IconButton, InputBase, Pagination, Dialog, DialogTitle, DialogContent, DialogActions, Button } from "@mui/material";
+import { Paper, Box, Typography, Stack, Chip, Divider, Tooltip, IconButton, InputBase, Pagination } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import ThermostatIcon from "@mui/icons-material/Thermostat";
 import WaterDropIcon from "@mui/icons-material/WaterDrop";
@@ -17,7 +17,6 @@ import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloseIcon from "@mui/icons-material/Close";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
 import DoneAllIcon from "@mui/icons-material/DoneAll";
-import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import HouseOverview from "./HouseOverview";
 import { ROOMS, roomBounds } from "./floorPlanData";
@@ -299,7 +298,7 @@ function DeviceEventBars({ devices, total }) {
   );
 }
 
-export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, onAcknowledge, onDelete, onClear }) {
+export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, onAcknowledge, onDelete }) {
   const { t, accent } = useSettings();
   const [expanded, setExpanded] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
@@ -314,7 +313,6 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
   const warns = entries.filter((e) => e.level === "warn").length;
   const alertColor = accent?.main || ACCENT;
 
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const handleAcknowledge = (event) => {
     event?.stopPropagation?.();
     if (alerts === 0) return;
@@ -323,16 +321,6 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
   const handleDelete = (id) => {
     if (!id) return;
     onDelete?.(id);
-  };
-  const handleClear = (event) => {
-    event?.stopPropagation?.();
-    if (entries.length === 0) return;
-    setConfirmClearOpen(true);
-  };
-  const handleConfirmClear = (event) => {
-    event?.stopPropagation?.();
-    setConfirmClearOpen(false);
-    onClear?.();
   };
 
   const [eventQuery, setEventQuery] = useState("");
@@ -438,15 +426,7 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
                   </span>
                 </Tooltip>
               )}
-              {onClear && (
-                <Tooltip title={t("clearAll")}>
-                  <span>
-                    <IconButton size="small" aria-label={t("clearAll")} disabled={entries.length === 0} onClick={handleClear} sx={{ color: "text.secondary", border: "1px solid rgba(255,255,255,0.16)", "&:hover": { color: alertColor, borderColor: withAlpha(alertColor, 0.5) } }}>
-                      <DeleteSweepIcon fontSize="small" />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-              )}
+              <Typography sx={{ fontSize: 7.5, fontWeight: 700, color: "text.disabled", letterSpacing: "0.4px" }}>AUTO 1D</Typography>
               <Tooltip title={t("closeEsc")}><IconButton size="small" onClick={() => setExpanded(false)} sx={{ color: "text.secondary", border: "1px solid rgba(255,255,255,0.16)" }}><CloseIcon fontSize="small" /></IconButton></Tooltip>
             </Stack>
             <Box sx={{ flexGrow: 1, minHeight: 0, display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0,1.5fr) minmax(340px,0.9fr)" } }}>
@@ -528,44 +508,7 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
         document.body
       )}
 
-      <Dialog
-        open={confirmClearOpen}
-        onClose={() => setConfirmClearOpen(false)}
-        maxWidth="xs"
-        fullWidth
-        sx={{ zIndex: 3000 }}
-        slotProps={{
-          paper: {
-            sx: {
-              borderRadius: 0,
-              backgroundImage: "linear-gradient(160deg, rgba(22,22,25,0.98) 0%, rgba(11,11,13,0.98) 100%)",
-              border: `1px solid ${withAlpha(alertColor, 0.45)}`,
-              boxShadow: `0 12px 40px rgba(0,0,0,0.75), 0 0 24px ${withAlpha(alertColor, 0.18)}`,
-              overflow: "hidden",
-            },
-          },
-          backdrop: {
-            sx: {
-              backgroundColor: "rgba(4,2,3,0.5)",
-              backdropFilter: "blur(9px)",
-            },
-          },
-        }}
-      >
-        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, py: 1.5 }}>
-          <WarningAmberIcon sx={{ color: alertColor, fontSize: 20 }} />
-          <Typography sx={{ fontWeight: 800, letterSpacing: "1px", fontSize: 13, color: "#f5f5f5" }}>{t("clearAlertLog")}</Typography>
-        </DialogTitle>
-        <Divider sx={{ borderColor: withAlpha(alertColor, 0.2) }} />
-        <DialogContent sx={{ pt: 2, pb: 1.5 }}>
-          <Typography sx={{ fontSize: 11, color: "text.secondary", lineHeight: 1.6 }}>{t("confirmClearAlerts")}</Typography>
-          <Typography className="data-readout" sx={{ mt: 1, fontSize: 9.5, color: "text.disabled" }}>{entries.length} {t("events")} • {alerts} {t("alert")}</Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 2, pb: 2, pt: 0.5, gap: 1 }}>
-          <Button onClick={() => setConfirmClearOpen(false)} sx={{ borderRadius: 0, fontSize: 10, fontWeight: 800, letterSpacing: "0.6px", color: "text.secondary", border: "1px solid rgba(255,255,255,0.14)", "&:hover": { borderColor: "rgba(255,255,255,0.3)", backgroundColor: "rgba(255,255,255,0.04)" } }}>{t("cancel")}</Button>
-          <Button onClick={handleConfirmClear} variant="contained" sx={{ borderRadius: 0, fontSize: 10, fontWeight: 900, letterSpacing: "0.6px", color: "#fff", backgroundColor: alertColor, boxShadow: `0 0 14px ${withAlpha(alertColor, 0.35)}`, "&:hover": { backgroundColor: alertColor, boxShadow: `0 0 20px ${withAlpha(alertColor, 0.55)}` } }}>{t("clearAll")}</Button>
-        </DialogActions>
-      </Dialog>
+
     </>
   );
 }

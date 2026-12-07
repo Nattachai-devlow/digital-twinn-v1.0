@@ -115,8 +115,10 @@ export default function RoomDetailCanvas({
   return (
     <Box
       sx={{
-        width: "100vw",
-        height: "100vh",
+        width: "100%",
+        height: "100%",
+        minWidth: 1440,
+        minHeight: 820,
         position: "absolute",
         top: 0,
         left: 0,

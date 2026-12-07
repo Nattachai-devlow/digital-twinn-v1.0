@@ -17,16 +17,17 @@ import {
 import { evaluateSensorAlerts } from "../config/alertThresholds";
 import {
   acknowledgeAlertLogs as acknowledgeAlertLogsRemote,
-  clearAlertLogs as clearAlertLogsRemote,
   deleteAlertLog as deleteAlertLogRemote,
   fetchAlertLogs,
   insertAlertLogs,
   isSupabaseConfigured,
+  pruneAlertLogsOlderThan,
 } from "../services/logService";
 import { pushBrokerLog } from "./brokerLog";
 
 const NO_DATA_MS = SENSOR_STALE_MS;
 const MAX_ALERT_LOGS = 500;
+const ALERT_LOG_RETENTION_MS = 24 * 60 * 60 * 1000;
 const alertDateFmt = new Intl.DateTimeFormat("th-TH", {
   day: "2-digit",
   month: "short",
@@ -150,12 +151,20 @@ function alertTimestamp(log) {
   return match ? Number(match[1]) : 0;
 }
 
+function isAlertExpired(log, now = Date.now()) {
+  return now - alertTimestamp(log) > ALERT_LOG_RETENTION_MS;
+}
+
+function pruneAlertLogList(logs, now = Date.now()) {
+  return logs.filter((log) => !isAlertExpired(log, now));
+}
+
 function mergeAlertLogs(primary, secondary) {
   const byId = new Map();
   [...primary, ...secondary].forEach((log) => {
     if (log?.id && !byId.has(log.id)) byId.set(log.id, log);
   });
-  return Array.from(byId.values())
+  return pruneAlertLogList(Array.from(byId.values()))
     .sort((a, b) => alertTimestamp(b) - alertTimestamp(a))
     .slice(0, MAX_ALERT_LOGS);
 }
@@ -195,17 +204,31 @@ export function useMqtt() {
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
     let cancelled = false;
-    fetchAlertLogs(MAX_ALERT_LOGS).then((remote) => {
-      if (cancelled || !remote.length) return;
-      alertSeqRef.current = Math.max(
-        alertSeqRef.current,
-        ...remote.map((log) => Number(log.total) || 0),
-      );
+    (async () => {
+      await pruneAlertLogsOlderThan(ALERT_LOG_RETENTION_MS);
+      const remote = await fetchAlertLogs(MAX_ALERT_LOGS);
+      if (cancelled) return;
+      if (remote.length) {
+        alertSeqRef.current = Math.max(
+          alertSeqRef.current,
+          ...remote.map((log) => Number(log.total) || 0),
+        );
+      }
       setAlertLogs((prev) => mergeAlertLogs(prev, remote));
-    });
+    })();
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setAlertLogs((prev) => {
+        const next = pruneAlertLogList(prev);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 60_000);
+    return () => clearInterval(id);
   }, []);
 
   const acknowledgeAlerts = useCallback(() => {
@@ -226,11 +249,7 @@ export function useMqtt() {
     if (isSupabaseConfigured) deleteAlertLogRemote(id);
   }, []);
 
-  const clearAlertLogs = useCallback(() => {
-    alertSeqRef.current = 0;
-    setAlertLogs([]);
-    if (isSupabaseConfigured) clearAlertLogsRemote();
-  }, []);
+  // Retention is time-based (1 day). Manual global clear is intentionally disabled.
 
   const [systemInfo, setSystemInfo] = useState({
     ip: "-",
@@ -953,7 +972,6 @@ export function useMqtt() {
     alertLogs,
     acknowledgeAlerts,
     deleteAlertLog,
-    clearAlertLogs,
     systemInfo,
     toggleLED,
     toggleMQTTConnection,

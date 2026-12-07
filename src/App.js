@@ -11,7 +11,6 @@ import NvrPage from "./components/cctv/NvrPage";
 import AnalyticsPage from "./components/analytics/AnalyticsPage";
 import EnergyPage from "./components/energy/EnergyPage";
 import MonitorPage from "./components/analytics/MonitorPage";
-import NetworkConfigPage from "./components/network/NetworkConfigPage";
 import { MONITORED_ROOMS } from "./components/overview/floorPlanData";
 
 import { createAppTheme } from "./components/ui/theme";
@@ -53,7 +52,6 @@ function AppContent() {
     const labels = {
       overview: "Overview",
       cctv: "Live View",
-      network: "Network Configuration",
       analytics: "Analytics Dashboard",
       energy: "Energy Dashboard",
     };
@@ -148,7 +146,6 @@ function AppContent() {
     alertLogs,
     acknowledgeAlerts,
     deleteAlertLog,
-    clearAlertLogs,
     systemInfo,
     toggleLED,
     toggleMQTTConnection,
@@ -223,16 +220,17 @@ function AppContent() {
         <Box
           sx={{
             position: "relative",
-            width: "100vw",
-            height: "100vh",
+            width: "100%",
+            minWidth: 1440,
+            height: "100%",
+            minHeight: 820,
             overflow: "hidden",
           }}
         >
           <MainNav
             value={navTab}
             onChange={handleNavChange}
-            settingsActive={navTab === "network" || showMqttConfig}
-            onOpenNetworkConfig={() => handleNavChange("network")}
+            settingsActive={showMqttConfig}
             onOpenMqttConfig={handleOpenMqttConfig}
             onOpenSystemSettings={handleOpenSystemSettings}
           />
@@ -243,9 +241,7 @@ function AppContent() {
             className="page-transition"
             sx={{ position: "absolute", inset: 0 }}
           >
-            {navTab === "network" ? (
-              <NetworkConfigPage />
-            ) : navTab === "cctv" ? (
+            {navTab === "cctv" ? (
               /* หน้า NVR — ดูกล้องหน้าบ้าน/หลังบ้าน (cam1/cam2) */
               <NvrPage />
             ) : navTab === "analytics" ? (
@@ -260,7 +256,6 @@ function AppContent() {
                 alertLogs={alertLogs}
                 onAcknowledgeAlerts={acknowledgeAlerts}
                 onDeleteAlertLog={deleteAlertLog}
-                onClearAlertLogs={clearAlertLogs}
                 connected={isConnected && hasWokwiResponded}
                 leds={leds}
                 isDay={isDay}
@@ -337,7 +332,6 @@ function AppContent() {
                     isDay={isDay}
                     onAcknowledge={acknowledgeAlerts}
                     onDelete={deleteAlertLog}
-                    onClear={clearAlertLogs}
                   />
                 </Box>
 
@@ -390,7 +384,6 @@ function AppContent() {
                 alertLogs={alertLogs}
                 onAcknowledgeAlerts={acknowledgeAlerts}
                 onDeleteAlertLog={deleteAlertLog}
-                onClearAlertLogs={clearAlertLogs}
                 autoRotate={autoRotate}
                 isDay={isDay}
                 skyProgress={skyProgress}
