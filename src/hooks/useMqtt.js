@@ -851,7 +851,7 @@ export function useMqtt() {
           payload: `clientId=${clientId}`,
           level: "success",
         });
-        console.log(`✅ Connected to MQTT Broker (${broker}:${port})`);
+        console.log(`�o. Connected to MQTT Broker (${broker}:${port})`);
         setIsConnected(true);
         setConnecting(false);
         [
@@ -869,6 +869,17 @@ export function useMqtt() {
             level: "system",
           });
         });
+        const syncRequest = new window.Paho.MQTT.Message("1");
+        syncRequest.destinationName = MQTT_TOPICS.systemRequest;
+        pushBrokerLog({
+          direction: "TX",
+          event: "PUBLISH",
+          topic: MQTT_TOPICS.systemRequest,
+          payload: "1",
+          qos: syncRequest.qos ?? 0,
+          retained: Boolean(syncRequest.retained),
+        });
+        client.send(syncRequest);
       },
       onFailure: (err) => {
         pushBrokerLog({

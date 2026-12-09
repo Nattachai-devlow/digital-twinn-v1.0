@@ -25,6 +25,10 @@ export const MQTT_CONFIG = {
 
 export const MQTT_TOPICS = {
   systemInfo: env("REACT_APP_MQTT_TOPIC_SYSTEM_INFO", "home/system/info"),
+  systemRequest: env(
+    "REACT_APP_MQTT_TOPIC_SYSTEM_REQUEST",
+    "home/system/request",
+  ),
   alert: env("REACT_APP_MQTT_TOPIC_ALERT", "home/system/alert"),
   temp: env("REACT_APP_MQTT_TOPIC_TEMP", "home/sensor/temp"),
   humidity: env("REACT_APP_MQTT_TOPIC_HUMIDITY", "home/sensor/humidity"),
@@ -120,6 +124,12 @@ export const MQTT_TOPIC_LIST = [
     label: "System info",
     topic: MQTT_TOPICS.systemInfo,
     dir: "sub",
+  },
+  {
+    key: "systemRequest",
+    label: "System sync request",
+    topic: MQTT_TOPICS.systemRequest,
+    dir: "pub",
   },
   {
     key: "alert",
