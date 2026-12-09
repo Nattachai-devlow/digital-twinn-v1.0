@@ -2,6 +2,7 @@
 // Broker activity log — captures MQTT traffic (RX/TX) and connection lifecycle.
 import { useSyncExternalStore } from "react";
 import {
+  AUDIT_LOG_RETENTION_MS,
   deleteAuditLog,
   fetchAuditLogs,
   insertAuditLogs,
@@ -15,7 +16,8 @@ const MAX_PAYLOAD = 1200;
 const FLUSH_MS = 120;
 const PERSIST_MS = 2000;
 const PERSIST_BATCH = 40;
-const RETENTION_MS = 24 * 60 * 60 * 1000;
+const RETENTION_MS = AUDIT_LOG_RETENTION_MS;
+const PRUNE_INTERVAL_MS = 30 * 1000;
 const SYNC_INTERVAL_MS = 4000;
 const SYNC_GRACE_MS = 5000;
 const textEncoder =
@@ -34,6 +36,7 @@ let persistInFlight = false;
 let persistGeneration = 0;
 let historyPromise = null;
 let remoteSyncStarted = false;
+let lastPruneAt = 0;
 
 function isExpired(ts) {
   return !Number.isFinite(ts) || Date.now() - ts > RETENTION_MS;
@@ -105,7 +108,12 @@ async function flushPersist() {
     return;
   }
   try {
-    await insertAuditLogs(batch);
+    const inserted = await insertAuditLogs(batch);
+    const now = Date.now();
+    if (inserted && now - lastPruneAt >= PRUNE_INTERVAL_MS) {
+      lastPruneAt = now;
+      await pruneAuditLogsOlderThan(RETENTION_MS);
+    }
   } finally {
     persistInFlight = false;
     if (generation === persistGeneration && persistQueue.length > 0) {
@@ -280,7 +288,7 @@ export function pushBrokerLog({
   }
 }
 
-// Retention is time-based (1 day). Manual global clear is intentionally disabled.
+// Retention is time-based (7 minutes). Manual global clear is intentionally disabled.
 
 export function getBrokerStatus() {
   return connectionState;

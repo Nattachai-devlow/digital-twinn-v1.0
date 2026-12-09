@@ -211,12 +211,6 @@ export function useMqtt() {
 
     const applyRemote = (remote) => {
       if (cancelled) return;
-      if (remote.length) {
-        alertSeqRef.current = Math.max(
-          alertSeqRef.current,
-          ...remote.map((log) => Number(log.total) || 0),
-        );
-      }
       setAlertLogs((prev) => {
         const remoteIds = new Set(remote.map((log) => log.id));
         const notYetPersisted = prev.filter(
@@ -271,6 +265,13 @@ export function useMqtt() {
     }, 60_000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    alertSeqRef.current = alertLogs.reduce(
+      (max, log) => Math.max(max, Number(log.total) || 0),
+      0,
+    );
+  }, [alertLogs]);
 
   const acknowledgeAlerts = useCallback(() => {
     const acknowledgedAt = Date.now();

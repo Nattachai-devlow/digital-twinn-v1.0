@@ -342,7 +342,7 @@ function AuditLogPanel() {
             color="text.secondary"
             sx={{ fontSize: 9 }}
           >
-            MQTT broker traffic · 1 day retention
+            MQTT broker traffic · 7 min retention
           </Typography>
         </Box>
         <Stack alignItems="flex-end" sx={{ flexShrink: 0 }}>
