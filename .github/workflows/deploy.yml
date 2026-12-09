@@ -32,5 +32,5 @@ jobs:
       - name: Deploy to Nginx directory
         run: |
           rm -rf /usr/share/nginx/html/*
-          cp -r build/* /usr/share/nginx/html/
+          cp -r /home/deployer/actions-runner/_work/digital-twinn-v1.0/digital-twinn-v1.0/build/* /usr/share/nginx/html/
           sudo systemctl reload nginx
