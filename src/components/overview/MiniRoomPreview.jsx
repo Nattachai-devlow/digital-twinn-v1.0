@@ -98,7 +98,6 @@ export default function MiniRoomPreview({
   room,
   leds = {},
   sensorData,
-  isDay = true,
 }) {
   const dims = ROOM_DIMS[room.type] || ROOM_DIMS.living;
   const { w, d } = dims;
@@ -116,14 +115,17 @@ export default function MiniRoomPreview({
       onCreated={({ camera }) => camera.lookAt(0, 0.9, 0)}
     >
       <color attach="background" args={["#0b0b0e"]} />
-      <ambientLight
-        intensity={isDay ? 0.85 : 0.4}
-        color={isDay ? "#ffffff" : "#93a4c8"}
-      />
+      <ambientLight intensity={1.05} color="#ffffff" />
+      <hemisphereLight args={["#ffffff", "#5a5f6b", 0.7]} />
       <directionalLight
         position={[6, 9, 5]}
-        intensity={isDay ? 1.15 : 0.58}
-        color={isDay ? "#fff4e2" : "#7d93c0"}
+        intensity={1.4}
+        color="#fff4e2"
+      />
+      <directionalLight
+        position={[-6, 6, -4]}
+        intensity={0.5}
+        color="#dfe8f5"
       />
       <pointLight
         position={[-3, 3, -3]}
@@ -144,7 +146,7 @@ export default function MiniRoomPreview({
                 showHud={false}
                 withLights={false}
                 withShell={false}
-                isDay={isDay}
+                isDay
               />
             </>
           ) : (
