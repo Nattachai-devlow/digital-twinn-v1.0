@@ -362,7 +362,6 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
         <Stack direction="row" alignItems="center" spacing={0.75} sx={{ px: 1.15, py: 0.65, flexShrink: 0 }}>
           <NotificationsActiveIcon sx={{ fontSize: 14, color: "primary.main" }} />
           <Typography variant="caption" className="hud-title" noWrap sx={{ fontSize: 10, flexGrow: 1, minWidth: 0 }}>{t("alertRadar")}</Typography>
-          <Typography className="data-readout" noWrap sx={{ fontSize: 8.5, fontWeight: 700, color: "text.secondary", flexShrink: 0 }}>{summary.total} {t("logs")}</Typography>
           {alerts > 0 && <Chip label={`${alerts} ${t("alert")}`} size="small" sx={{ height: 16, fontSize: 8, fontWeight: 900, color: "#fff", backgroundColor: alertColor, "& .MuiChip-label": { px: 0.55 } }} />}
           {onAcknowledge && alerts > 0 && (
             <Tooltip title={t("acknowledge")}>
@@ -381,12 +380,40 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
             </Box>
           </Box>
           <Box sx={{ minHeight: 0, display: "flex", flexDirection: "column", gap: 0.45 }}>
-            <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-              {[{ label: t("total"), value: summary.total, tone: "#f5f5f5" }, { label: t("alert"), value: alerts, tone: alertColor }, { label: t("warn"), value: warns, tone: WARN_COLOR }].map((stat) => (
-                <Box key={stat.label} sx={{ flex: 1, px: 0.55, py: 0.35, border: "1px solid rgba(255,255,255,0.07)", background: `linear-gradient(180deg, ${withAlpha(ACCENT, 0.08)}, rgba(255,255,255,0.01))`, position: "relative", overflow: "hidden" }}>
-                  <Box sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${withAlpha(ACCENT, 0.75)}, transparent)`, animation: "pulseLine 2.2s ease-in-out infinite", "@keyframes pulseLine": { "0%,100%": { opacity: 0.25 }, "50%": { opacity: 1 } } }} />
-                  <Typography sx={{ fontSize: 6.5, fontWeight: 800, color: "text.disabled", letterSpacing: "0.5px" }}>{stat.label}</Typography>
-                  <Typography className="data-readout" sx={{ fontSize: 13, fontWeight: 900, lineHeight: 1.1, color: stat.tone, textShadow: stat.label !== "TOTAL" ? `0 0 12px ${withAlpha(ACCENT, 0.35)}` : "none" }}>{stat.value}</Typography>
+            <Stack direction="row" spacing={0.75} sx={{ flexShrink: 0 }}>
+              {[
+                { key: "alert", label: t("alert"), value: alerts, tone: alertColor, icon: <WarningAmberIcon sx={{ fontSize: 11 }} /> },
+                { key: "warn", label: t("warn"), value: warns, tone: WARN_COLOR, icon: <NotificationsActiveIcon sx={{ fontSize: 11 }} /> },
+              ].map((stat) => (
+                <Box
+                  key={stat.key}
+                  sx={{
+                    flex: 1,
+                    px: 0.85,
+                    py: 0.55,
+                    border: `1px solid ${withAlpha(stat.tone, 0.2)}`,
+                    background: `linear-gradient(160deg, ${withAlpha(stat.tone, 0.1)} 0%, rgba(255,255,255,0.015) 100%)`,
+                    position: "relative",
+                    overflow: "hidden",
+                    transition: "border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease",
+                    "&:hover": { borderColor: withAlpha(stat.tone, 0.45), boxShadow: `0 0 18px ${withAlpha(stat.tone, 0.1)}`, transform: "translateY(-1px)" },
+                    "@keyframes statPulse": { "0%,100%": { transform: "scale(0.9)", opacity: 0.4 }, "50%": { transform: "scale(1.15)", opacity: 1 } },
+                    "@keyframes statDot": { "0%,100%": { opacity: 0.35, transform: "scale(0.8)" }, "50%": { opacity: 1, transform: "scale(1.25)" } },
+                    "@keyframes statIn": { from: { opacity: 0, transform: "translateY(6px)" }, to: { opacity: 1, transform: "translateY(0)" } },
+                  }}
+                >
+                  <Box sx={{ position: "absolute", top: 0, left: 0, width: "100%", height: 2, background: `linear-gradient(90deg, ${stat.tone}, transparent)` }} />
+                  <Box sx={{ position: "absolute", right: -8, bottom: -10, width: 44, height: 44, borderRadius: "50%", background: `radial-gradient(circle, ${withAlpha(stat.tone, 0.2)} 0%, transparent 72%)`, animation: "statPulse 2.8s ease-in-out infinite" }} />
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5}>
+                    <Stack direction="row" alignItems="center" spacing={0.45}>
+                      <Box sx={{ color: stat.tone, display: "flex" }}>{stat.icon}</Box>
+                      <Typography sx={{ fontSize: 7, fontWeight: 800, color: "text.secondary", letterSpacing: "0.8px" }}>{stat.label}</Typography>
+                    </Stack>
+                    <Box sx={{ width: 5, height: 5, borderRadius: "50%", backgroundColor: stat.tone, boxShadow: `0 0 8px ${withAlpha(stat.tone, 0.9)}`, animation: stat.value > 0 ? "statDot 1.6s ease-in-out infinite" : "none" }} />
+                  </Stack>
+                  <Typography className="data-readout" sx={{ mt: 0.4, fontSize: 22, fontWeight: 900, lineHeight: 1, color: stat.tone, textShadow: `0 0 16px ${withAlpha(stat.tone, 0.28)}`, animation: "statIn 420ms cubic-bezier(.2,.8,.2,1)" }}>
+                    {stat.value}
+                  </Typography>
                 </Box>
               ))}
             </Stack>
@@ -411,7 +438,6 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
               <NotificationsActiveIcon sx={{ fontSize: 18, color: "primary.main" }} />
               <Typography variant="subtitle2" fontWeight={800} letterSpacing="1.4px">{t("alertLocationMonitor")}</Typography>
               <Box sx={{ flexGrow: 1 }} />
-              <Chip label={`${summary.total} ${t("events")}`} size="small" sx={{ height: 20, fontSize: 9, fontWeight: 800, color: "#d4d4d8", border: "1px solid rgba(255,255,255,0.12)", backgroundColor: "transparent" }} />
               {alerts > 0 && <Chip icon={<WarningAmberIcon sx={{ fontSize: 12, color: "#fff" }} />} label={`${alerts} ${t("alert")}`} size="small" sx={{ height: 20, fontSize: 9, fontWeight: 900, color: "#fff", backgroundColor: alertColor }} />}
               {acknowledgedAlerts > 0 && <Chip label={`${acknowledgedAlerts} ACK`} size="small" sx={{ height: 20, fontSize: 8.5, fontWeight: 800, color: "text.secondary", border: "1px solid rgba(255,255,255,0.12)", backgroundColor: "transparent" }} />}
               {onAcknowledge && (
@@ -441,12 +467,41 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
                 </Box>
               </Box>
               <Box sx={{ minHeight: 0, p: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
-                <Stack direction="row" spacing={0.75}>
-                  {[{ key: "totalEvents", label: t("totalEvents"), value: summary.total }, { key: "alerts", label: t("alerts"), value: alerts }, { key: "warnings", label: t("warnings"), value: warns }].map((stat) => (
-                    <Box key={stat.key} sx={{ flex: 1, p: 0.9, border: "1px solid rgba(255,255,255,0.08)", background: `linear-gradient(180deg, ${withAlpha(ACCENT, 0.1)}, rgba(255,255,255,0.015))`, position: "relative", overflow: "hidden" }}>
-                      <Box sx={{ position: "absolute", inset: 0, background: `radial-gradient(circle at top right, ${withAlpha(ACCENT, 0.18)}, transparent 55%)`, pointerEvents: "none" }} />
-                      <Typography sx={{ fontSize: 8, fontWeight: 800, color: "text.disabled", letterSpacing: "0.7px" }}>{stat.label}</Typography>
-                      <Typography className="data-readout" sx={{ mt: 0.2, fontSize: 24, fontWeight: 900, lineHeight: 1, color: stat.key === "totalEvents" ? "#f5f5f5" : stat.key === "warnings" ? WARN_COLOR : alertColor, textShadow: `0 0 18px ${withAlpha(stat.key === "warnings" ? WARN_COLOR : alertColor, 0.28)}` }}>{stat.value}</Typography>
+                <Stack direction="row" spacing={1}>
+                  {[
+                    { key: "alert", label: t("alerts"), value: alerts, tone: alertColor, icon: <WarningAmberIcon sx={{ fontSize: 14 }} /> },
+                    { key: "warn", label: t("warnings"), value: warns, tone: WARN_COLOR, icon: <NotificationsActiveIcon sx={{ fontSize: 14 }} /> },
+                  ].map((stat, i) => (
+                    <Box
+                      key={stat.key}
+                      sx={{
+                        flex: 1,
+                        px: 1.2,
+                        py: 1,
+                        border: `1px solid ${withAlpha(stat.tone, 0.22)}`,
+                        background: `linear-gradient(160deg, ${withAlpha(stat.tone, 0.12)} 0%, rgba(255,255,255,0.015) 100%)`,
+                        position: "relative",
+                        overflow: "hidden",
+                        transition: "transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease",
+                        animation: "statCardIn 480ms cubic-bezier(.2,.8,.2,1) both",
+                        animationDelay: `${i * 90}ms`,
+                        "&:hover": { transform: "translateY(-2px)", borderColor: withAlpha(stat.tone, 0.5), boxShadow: `0 10px 28px rgba(0,0,0,0.35), 0 0 20px ${withAlpha(stat.tone, 0.1)}` },
+                        "@keyframes statCardIn": { from: { opacity: 0, transform: "translateY(10px)" }, to: { opacity: 1, transform: "translateY(0)" } },
+                        "@keyframes statGlow": { "0%,100%": { opacity: 0.35, transform: "scale(0.85)" }, "50%": { opacity: 1, transform: "scale(1.15)" } },
+                      }}
+                    >
+                      <Box sx={{ position: "absolute", top: 0, left: 0, width: "100%", height: 2, background: `linear-gradient(90deg, ${stat.tone}, transparent 70%)` }} />
+                      <Box sx={{ position: "absolute", right: -10, top: -10, width: 56, height: 56, borderRadius: "50%", background: `radial-gradient(circle, ${withAlpha(stat.tone, 0.2)} 0%, transparent 72%)`, animation: "statGlow 3s ease-in-out infinite" }} />
+                      <Stack direction="row" alignItems="center" justifyContent="space-between">
+                        <Stack direction="row" alignItems="center" spacing={0.6}>
+                          <Box sx={{ width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", color: stat.tone, border: `1px solid ${withAlpha(stat.tone, 0.35)}`, backgroundColor: withAlpha(stat.tone, 0.08) }}>{stat.icon}</Box>
+                          <Typography sx={{ fontSize: 8.5, fontWeight: 800, color: "text.secondary", letterSpacing: "0.8px" }}>{stat.label}</Typography>
+                        </Stack>
+                        <Box sx={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: stat.tone, boxShadow: `0 0 10px ${withAlpha(stat.tone, 0.9)}`, animation: stat.value > 0 ? "statDot 1.4s ease-in-out infinite" : "none", "@keyframes statDot": { "0%,100%": { opacity: 0.35, transform: "scale(0.8)" }, "50%": { opacity: 1, transform: "scale(1.3)" } } }} />
+                      </Stack>
+                      <Typography className="data-readout" sx={{ mt: 0.9, fontSize: 30, fontWeight: 900, lineHeight: 1, color: stat.tone, textShadow: `0 0 20px ${withAlpha(stat.tone, 0.3)}` }}>
+                        {stat.value}
+                      </Typography>
                     </Box>
                   ))}
                 </Stack>
