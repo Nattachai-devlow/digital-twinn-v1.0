@@ -232,13 +232,13 @@ function AlertLocationScene({ entries, activeEntry, popoverId, onSelectBeacon, o
   );
 }
 
-function AlertList({ entries, activeId, onSelect, onDelete, compact = false, alertColor, warnColor, emptyText }) {
-  const shown = compact ? entries.slice(0, 3) : entries;
+function AlertList({ entries, activeId, onSelect, onDelete, compact = false, limit, alertColor, warnColor, emptyText }) {
+  const shown = typeof limit === "number" ? entries.slice(0, limit) : compact ? entries.slice(0, 3) : entries;
   return (
-    <Stack spacing={compact ? 0.35 : 0.55} sx={{ minHeight: 0, overflowY: "auto", pr: 0.2 }}>
+    <Stack spacing={compact ? 0.4 : 0.6} sx={{ minHeight: 0, overflowY: "auto", pr: 0.2 }}>
       {shown.length === 0 && (
-        <Box sx={{ px: 1, py: compact ? 1 : 1.6, textAlign: "center", border: "1px dashed rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.015)" }}>
-          <Typography sx={{ fontSize: compact ? 7.5 : 9, fontWeight: 700, color: "text.secondary", letterSpacing: "0.3px" }}>{emptyText || "No alerts — all sensors normal"}</Typography>
+        <Box sx={{ px: 1, py: compact ? 1 : 1.6, textAlign: "center", borderRadius: 1.5, border: "1px dashed rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.015)" }}>
+          <Typography sx={{ fontSize: compact ? 7.5 : 9, fontWeight: 600, color: "text.secondary", letterSpacing: "0.3px" }}>{emptyText || "No alerts — all sensors normal"}</Typography>
         </Box>
       )}
       {shown.map((entry) => {
@@ -248,12 +248,29 @@ function AlertList({ entries, activeId, onSelect, onDelete, compact = false, ale
         const acknowledged = Boolean(entry.acknowledged);
         const levelColor = entry.level === "alert" ? alertColor : entry.level === "warn" ? warnColor : "#7dd3fc";
         return (
-          <Box key={entry.id} onClick={() => onSelect(entry.id)} sx={{ cursor: "pointer", px: compact ? 0.6 : 0.85, py: compact ? 0.35 : 0.55, borderLeft: `2px solid ${active ? levelColor : withAlpha(levelColor, 0.25)}`, backgroundColor: active ? withAlpha(levelColor, 0.1) : "rgba(255,255,255,0.015)", opacity: acknowledged ? 0.62 : 1, "&:hover": { backgroundColor: withAlpha(levelColor, 0.07), "& .alert-del": { opacity: 1 } } }}>
-            <Stack direction="row" alignItems="center" spacing={0.5}>
-              <Box sx={{ color: levelColor, display: "flex", flexShrink: 0 }}>{cat.icon}</Box>
-              <Typography noWrap sx={{ fontSize: compact ? 8.5 : 10, fontWeight: active ? 700 : 600, color: active ? "#fff" : "#d4d4d8", flexGrow: 1 }}>{entry.message}</Typography>
-              {acknowledged && <Typography sx={{ fontSize: 6.5, fontWeight: 900, color: "text.secondary", letterSpacing: "0.4px", flexShrink: 0 }}>ACK</Typography>}
-              <Typography className="data-readout" sx={{ fontSize: 7.5, fontWeight: 800, color: levelColor, flexShrink: 0 }}>{entry.time}</Typography>
+          <Box
+            key={entry.id}
+            onClick={() => onSelect(entry.id)}
+            sx={{
+              position: "relative",
+              overflow: "hidden",
+              cursor: "pointer",
+              borderRadius: 1.5,
+              pl: compact ? 1.1 : 1.3,
+              pr: compact ? 0.6 : 0.85,
+              py: compact ? 0.4 : 0.6,
+              backgroundColor: active ? withAlpha(levelColor, 0.12) : "rgba(255,255,255,0.02)",
+              opacity: acknowledged ? 0.58 : 1,
+              transition: "background-color 140ms ease, opacity 140ms ease",
+              "&:hover": { backgroundColor: withAlpha(levelColor, 0.08), "& .alert-del": { opacity: 1 } },
+            }}
+          >
+            <Box sx={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, backgroundColor: withAlpha(levelColor, active ? 1 : 0.65) }} />
+            <Stack direction="row" alignItems="center" spacing={0.6}>
+              <Box sx={{ color: levelColor, display: "flex", flexShrink: 0, opacity: 0.9 }}>{cat.icon}</Box>
+              <Typography noWrap sx={{ fontSize: compact ? 8.5 : 10, fontWeight: active ? 700 : 500, color: active ? "#fff" : "#d4d4d8", flexGrow: 1 }}>{entry.message}</Typography>
+              {acknowledged && <Typography sx={{ fontSize: 6.5, fontWeight: 800, color: "text.secondary", letterSpacing: "0.4px", flexShrink: 0 }}>ACK</Typography>}
+              <Typography className="data-readout" sx={{ fontSize: 7.5, fontWeight: 700, color: levelColor, flexShrink: 0, opacity: 0.85 }}>{entry.time}</Typography>
               {onDelete && (
                 <Tooltip title="Delete log">
                   <IconButton className="alert-del" size="small" aria-label="Delete alert log" onClick={(e) => { e.stopPropagation(); onDelete(entry.id); }} sx={{ p: 0.1, flexShrink: 0, opacity: compact ? 0 : 0.55, transition: "opacity 120ms ease", color: "text.disabled", "&:hover": { color: alertColor } }}>
@@ -262,7 +279,7 @@ function AlertList({ entries, activeId, onSelect, onDelete, compact = false, ale
                 </Tooltip>
               )}
             </Stack>
-            <Typography noWrap sx={{ mt: 0.15, pl: 2, fontSize: 7.2, color: "text.secondary" }}>{entry.device} • {room?.name || "Outdoor"}</Typography>
+            <Typography noWrap sx={{ mt: 0.15, pl: 2.1, fontSize: 7.2, color: "text.secondary", opacity: 0.85 }}>{entry.device} • {room?.name || "Outdoor"}</Typography>
           </Box>
         );
       })}
@@ -301,14 +318,20 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
   const [selectedId, setSelectedId] = useState(null);
   const [popoverId, setPopoverId] = useState(null);
   const lastAlertIdRef = useRef(null);
+  const [levelFilter, setLevelFilter] = useState(null);
   const entries = useMemo(() => (Array.isArray(logs) ? logs : []), [logs]);
   const summary = useMemo(() => buildAlertSummary(entries), [entries]);
-  const active = useMemo(() => getActiveAlert(entries, selectedId), [entries, selectedId]);
+  const scopedEntries = useMemo(
+    () => (levelFilter ? entries.filter((e) => e.level === levelFilter) : entries),
+    [entries, levelFilter],
+  );
+  const active = useMemo(() => getActiveAlert(scopedEntries, selectedId), [scopedEntries, selectedId]);
   const activeEnv = useMemo(() => getRoomEnvironment(active?.roomId || "kitchen", sensorData), [active?.roomId, sensorData]);
   const alerts = entries.filter((e) => e.level === "alert" && !e.acknowledged).length;
   const acknowledgedAlerts = entries.filter((e) => e.level === "alert" && e.acknowledged).length;
   const warns = entries.filter((e) => e.level === "warn").length;
   const alertColor = accent?.main || ACCENT;
+  const activeLevelColor = active?.level === "alert" ? alertColor : active?.level === "warn" ? WARN_COLOR : "#7dd3fc";
 
   const handleAcknowledge = (event) => {
     event?.stopPropagation?.();
@@ -318,6 +341,13 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
   const handleDelete = (id) => {
     if (!id) return;
     onDelete?.(id);
+  };
+  const handleFilter = (key) => {
+    const next = key === "total" ? null : levelFilter === key ? null : key;
+    setLevelFilter(next);
+    const pool = next ? entries.filter((e) => e.level === next) : entries;
+    const first = pool[0] || null;
+    if (first) { setSelectedId(first.id); setPopoverId(first.id); }
   };
 
   const [eventQuery, setEventQuery] = useState("");
@@ -357,76 +387,95 @@ export default function AlertLogPanel({ logs, sensorData, leds, isDay = true, on
 
   return (
     <>
-      <Paper className="hud-frame hud-sweep header-entry" elevation={0} sx={{ flex: "0 0 auto", height: 218, display: "flex", flexDirection: "column", borderRadius: 0, overflow: "hidden" }}>
-        <div className="sweep-line" />
-        <Stack direction="row" alignItems="center" spacing={0.75} sx={{ px: 1.15, py: 0.65, flexShrink: 0 }}>
-          <NotificationsActiveIcon sx={{ fontSize: 14, color: "primary.main" }} />
-          <Typography variant="caption" className="hud-title" noWrap sx={{ fontSize: 10, flexGrow: 1, minWidth: 0 }}>{t("alertRadar")}</Typography>
-          {alerts > 0 && <Chip label={`${alerts} ${t("alert")}`} size="small" sx={{ height: 16, fontSize: 8, fontWeight: 900, color: "#fff", backgroundColor: alertColor, "& .MuiChip-label": { px: 0.55 } }} />}
+      <Paper
+        elevation={0}
+        sx={{
+          flex: "0 0 auto",
+          height: 218,
+          display: "flex",
+          flexDirection: "column",
+          borderRadius: 2,
+          overflow: "hidden",
+          backgroundColor: "rgba(18,18,20,0.92)",
+          backgroundImage: "none",
+          border: "1px solid rgba(255,255,255,0.08)",
+          boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+          backdropFilter: "blur(12px)",
+        }}
+      >
+        <Stack direction="row" alignItems="center" spacing={0.75} sx={{ px: 1.25, py: 0.7, flexShrink: 0 }}>
+          <NotificationsActiveIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+          <Typography variant="caption" noWrap sx={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.6px", color: "text.primary", flexGrow: 1, minWidth: 0 }}>{t("alertRadar")}</Typography>
+          {alerts > 0 && <Chip label={`${alerts} ${t("alert")}`} size="small" sx={{ height: 16, fontSize: 8, fontWeight: 800, color: "#fff", backgroundColor: alertColor, borderRadius: "4px", "& .MuiChip-label": { px: 0.55 } }} />}
           {onAcknowledge && alerts > 0 && (
             <Tooltip title={t("acknowledge")}>
-              <IconButton size="small" aria-label={t("acknowledge")} onClick={handleAcknowledge} sx={{ p: 0.3, color: "#fff", backgroundColor: withAlpha(alertColor, 0.9), border: `1px solid ${withAlpha(alertColor, 0.6)}`, "&:hover": { backgroundColor: alertColor } }}>
+              <IconButton size="small" aria-label={t("acknowledge")} onClick={handleAcknowledge} sx={{ p: 0.35, color: "text.secondary", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 1.5, "&:hover": { color: alertColor, borderColor: withAlpha(alertColor, 0.5), backgroundColor: withAlpha(alertColor, 0.08) } }}>
                 <DoneAllIcon sx={{ fontSize: 12 }} />
               </IconButton>
             </Tooltip>
           )}
-          <Tooltip title={t("expand")}><IconButton size="small" onClick={() => setExpanded(true)} sx={{ p: 0.3, color: "primary.light", border: "1px solid rgba(var(--accent-rgb), 0.4)" }}><OpenInFullIcon sx={{ fontSize: 12 }} /></IconButton></Tooltip>
+          <Tooltip title={t("expand")}><IconButton size="small" onClick={() => setExpanded(true)} sx={{ p: 0.35, color: "text.secondary", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 1.5, "&:hover": { color: "text.primary", borderColor: "rgba(255,255,255,0.25)" } }}><OpenInFullIcon sx={{ fontSize: 12 }} /></IconButton></Tooltip>
         </Stack>
-        <Divider sx={{ borderColor: "rgba(255,255,255,0.07)" }} />
-        <Box sx={{ px: 1, py: 0.65, display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,0.95fr)", gap: 0.75, minHeight: 0, flexGrow: 1 }}>
-          <Box sx={{ minHeight: 0, position: "relative", overflow: "hidden", background: "transparent" }}>
+        <Divider sx={{ borderColor: "rgba(255,255,255,0.06)" }} />
+        <Box sx={{ px: 1, py: 0.7, display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,0.95fr)", gap: 0.75, minHeight: 0, flexGrow: 1 }}>
+          <Box sx={{ minHeight: 0, position: "relative", overflow: "hidden", borderRadius: 1.5, backgroundColor: "rgba(255,255,255,0.015)" }}>
             <Box sx={{ position: "absolute", inset: 0 }}>
               <AlertLocationScene entries={entries} activeEntry={active} popoverId={popoverId} onSelectBeacon={handleSelectBeacon} onClearPopover={() => setPopoverId(null)} isDay={isDay} compact leds={leds} sensorData={sensorData} alertColor={alertColor} warnColor={WARN_COLOR} />
             </Box>
           </Box>
-          <Box sx={{ minHeight: 0, display: "flex", flexDirection: "column", gap: 0.45 }}>
+          <Box sx={{ minHeight: 0, display: "flex", flexDirection: "column", gap: 0.5 }}>
             <Stack direction="row" spacing={0.6} sx={{ flexShrink: 0 }}>
               {[
-                { key: "total", label: t("total"), value: summary.total, tone: "#d4d4d8", icon: <SensorsIcon sx={{ fontSize: 11 }} /> },
-                { key: "alert", label: t("alert"), value: alerts, tone: alertColor, icon: <WarningAmberIcon sx={{ fontSize: 11 }} /> },
-                { key: "warn", label: t("warn"), value: warns, tone: WARN_COLOR, icon: <NotificationsActiveIcon sx={{ fontSize: 11 }} /> },
-              ].map((stat) => (
-                <Box
-                  key={stat.key}
-                  sx={{
-                    flex: 1,
-                    minWidth: 0,
-                    px: 0.7,
-                    py: 0.45,
-                    border: `1px solid ${withAlpha(stat.tone, 0.22)}`,
-                    backgroundColor: withAlpha(stat.tone, 0.06),
-                    position: "relative",
-                    overflow: "hidden",
-                  }}
-                >
-                  <Box sx={{ position: "absolute", top: 0, left: 0, width: "100%", height: 2, backgroundColor: withAlpha(stat.tone, 0.8) }} />
-                  <Stack direction="row" alignItems="center" spacing={0.35}>
-                    <Box sx={{ color: stat.tone, display: "flex" }}>{stat.icon}</Box>
-                    <Typography noWrap sx={{ fontSize: 6.5, fontWeight: 800, color: "text.secondary", letterSpacing: "0.5px" }}>{stat.label}</Typography>
-                  </Stack>
-                  <Typography className="data-readout" sx={{ mt: 0.3, fontSize: 18, fontWeight: 900, lineHeight: 1, color: stat.tone }}>
-                    {stat.value}
-                  </Typography>
-                </Box>
-              ))}
+                { key: "total", label: t("total"), value: summary.total, tone: "#a1a1aa" },
+                { key: "alert", label: t("alert"), value: alerts, tone: alertColor },
+                { key: "warn", label: t("warn"), value: warns, tone: WARN_COLOR },
+              ].map((stat) => {
+                const selectedStat = stat.key === "total" ? !levelFilter : levelFilter === stat.key;
+                return (
+                  <Box
+                    key={stat.key}
+                    onClick={() => handleFilter(stat.key)}
+                    sx={{
+                      flex: 1,
+                      minWidth: 0,
+                      px: 0.8,
+                      py: 0.5,
+                      cursor: "pointer",
+                      borderRadius: 1.5,
+                      border: `1px solid ${selectedStat ? withAlpha(stat.tone, 0.55) : "rgba(255,255,255,0.07)"}`,
+                      backgroundColor: selectedStat ? withAlpha(stat.tone, 0.1) : "rgba(255,255,255,0.02)",
+                      transition: "background-color 140ms ease, border-color 140ms ease",
+                      "&:hover": { borderColor: withAlpha(stat.tone, 0.5), backgroundColor: withAlpha(stat.tone, 0.08) },
+                    }}
+                  >
+                    <Stack direction="row" alignItems="center" spacing={0.45}>
+                      <Box sx={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: stat.tone, flexShrink: 0 }} />
+                      <Typography noWrap sx={{ fontSize: 6.5, fontWeight: 700, color: "text.secondary", letterSpacing: "0.4px" }}>{stat.label}</Typography>
+                    </Stack>
+                    <Typography className="data-readout" sx={{ mt: 0.3, fontSize: 18, fontWeight: 800, lineHeight: 1, color: stat.tone }}>
+                      {stat.value}
+                    </Typography>
+                  </Box>
+                );
+              })}
             </Stack>
-            <Box sx={{ px: 0.65, py: 0.35, borderLeft: `2px solid ${withAlpha(ACCENT, 0.55)}`, backgroundColor: "rgba(255,255,255,0.015)", flexShrink: 0 }}>
+            <Box sx={{ position: "relative", overflow: "hidden", borderRadius: 1.5, pl: 1, pr: 0.7, py: 0.45, backgroundColor: "rgba(255,255,255,0.02)", flexShrink: 0 }}>
+              <Box sx={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, backgroundColor: withAlpha(activeLevelColor, 0.85) }} />
               <Typography noWrap sx={{ fontSize: 7, color: "text.disabled" }}>{ROOMS.find((r) => r.id === active?.roomId)?.name?.toUpperCase() || "ZONE"} • {active?.device}</Typography>
               <Stack direction="row" spacing={1} alignItems="baseline" sx={{ mt: 0.1 }}>
-                <Typography className="data-readout" sx={{ fontSize: 9.5, fontWeight: 800, color: "#d4d4d8" }}>{activeEnv.hasData ? `${activeEnv.temp.toFixed(1)}°C` : "No data"}</Typography>
-                <Typography className="data-readout" sx={{ fontSize: 9.5, fontWeight: 800, color: "#d4d4d8" }}>{activeEnv.hasData ? `${activeEnv.hum.toFixed(0)}%` : "No data"}</Typography>
+                <Typography className="data-readout" sx={{ fontSize: 9.5, fontWeight: 700, color: "#d4d4d8" }}>{activeEnv.hasData ? `${activeEnv.temp.toFixed(1)}°C` : "No data"}</Typography>
+                <Typography className="data-readout" sx={{ fontSize: 9.5, fontWeight: 700, color: "#d4d4d8" }}>{activeEnv.hasData ? `${activeEnv.hum.toFixed(0)}%` : "No data"}</Typography>
                 <Typography noWrap sx={{ fontSize: 7.5, color: "text.secondary", flexGrow: 1 }}>{active?.message}</Typography>
               </Stack>
             </Box>
-            <AlertList entries={entries} activeId={active?.id} onSelect={handleSelectListItem} onDelete={onDelete ? handleDelete : undefined} compact alertColor={alertColor} warnColor={WARN_COLOR} />
+            <AlertList entries={scopedEntries} activeId={active?.id} onSelect={handleSelectListItem} onDelete={onDelete ? handleDelete : undefined} compact limit={levelFilter ? 6 : undefined} alertColor={alertColor} warnColor={WARN_COLOR} emptyText={levelFilter ? `No ${levelFilter} events` : undefined} />
           </Box>
         </Box>
       </Paper>
 
       {expanded && createPortal(
         <Box onClick={() => setExpanded(false)} sx={{ position: "fixed", inset: 0, zIndex: 2000, backgroundColor: "rgba(4,2,3,0.86)", backdropFilter: "blur(10px)", display: "flex", alignItems: "center", justifyContent: "center", p: { xs: 1.5, md: 3 } }}>
-          <Paper onClick={(e) => e.stopPropagation()} className="hud-frame hud-sweep" elevation={0} sx={{ width: "min(1200px, 96vw)", height: "min(760px, 92vh)", borderRadius: 0, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 24px 70px rgba(0,0,0,0.85)" }}>
-            <div className="sweep-line" />
+          <Paper onClick={(e) => e.stopPropagation()} elevation={0} sx={{ width: "min(1200px, 96vw)", height: "min(760px, 92vh)", borderRadius: 2, display: "flex", flexDirection: "column", overflow: "hidden", backgroundColor: "rgba(18,18,20,0.98)", backgroundImage: "none", border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 24px 70px rgba(0,0,0,0.85)" }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, py: 1.1, borderBottom: "1px solid rgba(255,255,255,0.08)", flexShrink: 0 }}>
               <NotificationsActiveIcon sx={{ fontSize: 18, color: "primary.main" }} />
               <Typography variant="subtitle2" fontWeight={800} letterSpacing="1.4px">{t("alertLocationMonitor")}</Typography>
