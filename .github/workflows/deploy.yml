@@ -16,7 +16,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: "20"
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
@@ -31,6 +31,6 @@ jobs:
 
       - name: Deploy to Nginx directory
         run: |
-          rm -rf /usr/share/nginx/html/*
-          cp -r /home/deployer/actions-runner/_work/digital-twinn-v1.0/digital-twinn-v1.0/build/* /usr/share/nginx/html/
+          rm -rf /var/www/digital-twin-v1.0/*
+          cp -r build/* /var/www/digital-twin-v1.0/
           sudo systemctl reload nginx
