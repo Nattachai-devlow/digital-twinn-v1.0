@@ -161,9 +161,12 @@ function pruneAlertLogList(logs, now = Date.now()) {
   return logs.filter((log) => !isAlertExpired(log, now));
 }
 
-function mergeAlertLogs(primary, secondary) {
+function mergeAlertLogs(primary = [], secondary = []) {
   const byId = new Map();
-  [...primary, ...secondary].forEach((log) => {
+  [
+    ...(Array.isArray(primary) ? primary : []),
+    ...(Array.isArray(secondary) ? secondary : []),
+  ].forEach((log) => {
     if (log?.id && !byId.has(log.id)) byId.set(log.id, log);
   });
   return pruneAlertLogList(Array.from(byId.values()))
@@ -232,7 +235,7 @@ export function useMqtt() {
         if (cancelled) return;
         setAlertLogs((prev) => {
           const rest = prev.filter((item) => item.id !== log.id);
-          return mergeAlertLogs([log, ...rest]);
+          return mergeAlertLogs([log], rest);
         });
       },
       onDelete: (row) => {
