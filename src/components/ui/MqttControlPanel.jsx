@@ -68,9 +68,8 @@ export default function MqttControlPanel({
           {/* Header ชื่อ Configuration MQTT + ปุ่มปิด */}
           <Stack
             direction="row"
-            alignItems="center"
             spacing={1}
-            sx={{ mb: 0.5 }}
+            sx={{ alignItems: "center", mb: 0.5 }}
           >
             <SensorsIcon
               color="primary"
@@ -82,7 +81,6 @@ export default function MqttControlPanel({
             />
             <Typography
               variant="subtitle1"
-              fontWeight="bold"
               className="text-glow-soft"
               sx={{
                 m: 0,
@@ -91,6 +89,7 @@ export default function MqttControlPanel({
                 display: "inline-block",
                 flexGrow: 1,
                 letterSpacing: "1.5px",
+                fontWeight: "bold",
               }}
             >
               Configuration MQTT
@@ -184,7 +183,7 @@ export default function MqttControlPanel({
             <>
               <Divider sx={{ my: 0.5 }} />
               <Box sx={{ mb: 1.5 }}>
-                <Typography variant="body2" fontWeight="bold" color="primary" sx={{ mb: 0.75 }}>MQTT Topics (.env)</Typography>
+                <Typography variant="body2" color="primary" sx={{ mb: 0.75, fontWeight: "bold" }}>MQTT Topics (.env)</Typography>
                 <Box sx={{ maxHeight: 150, overflowY: "auto", border: "1px solid rgba(255,255,255,0.08)", p: 1 }}>
                   <Stack spacing={0.4}>
                     {MQTT_TOPIC_LIST.map((item) => (
@@ -199,19 +198,23 @@ export default function MqttControlPanel({
               </Box>
 
               <Box
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-                sx={{ cursor: "pointer" }}
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  cursor: "pointer",
+                }}
                 onClick={() => setShowNetworkInfo(!showNetworkInfo)}
               >
                 <Typography
                   variant="body2"
-                  fontWeight="bold"
                   color="primary"
-                  display="flex"
-                  alignItems="center"
-                  gap={0.5}
+                  sx={{
+                    fontWeight: "bold",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.5,
+                  }}
                 >
                   <NetworkCheckIcon fontSize="small" /> Network Info (ESP32)
                 </Typography>

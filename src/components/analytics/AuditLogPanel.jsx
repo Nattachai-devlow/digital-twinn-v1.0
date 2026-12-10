@@ -504,9 +504,9 @@ function AuditLogPanel() {
           </Stack>
         )}
 
-        {filtered.map((entry) => (
+        {filtered.map((entry, index) => (
           <AuditLogRow
-            key={entry.id}
+            key={`${entry.id}-${index}`}
             entry={entry}
             theme={theme}
             directionTone={directionTone}

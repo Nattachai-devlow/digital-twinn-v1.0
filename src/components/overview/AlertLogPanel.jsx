@@ -207,13 +207,19 @@ function AlertLocationScene({ entries, activeEntry, popoverId, onSelectBeacon, o
   const visibleMarkers = useMemo(() => {
     const rank = { alert: 3, warn: 2, info: 1 };
     const keyOf = (e) => (Array.isArray(e.customPos) ? e.customPos.join(",") : e.roomId || e.id);
+    const activeKey = activeEntry ? keyOf(activeEntry) : null;
     const map = new Map();
     entries.forEach((e) => {
       const key = keyOf(e);
+      // keep the selected entry for its location so marker matches the selected log
+      if (activeKey && key === activeKey) {
+        if (!map.has(key) || e.id === activeEntry.id) map.set(key, e);
+        return;
+      }
       const cur = map.get(key);
       if (!cur || (rank[e.level] || 0) > (rank[cur.level] || 0)) map.set(key, e);
     });
-    if (activeEntry && !map.has(keyOf(activeEntry))) map.set(keyOf(activeEntry), activeEntry);
+    if (activeEntry) map.set(activeKey, activeEntry);
     return Array.from(map.values());
   }, [entries, activeEntry]);
 
@@ -223,8 +229,8 @@ function AlertLocationScene({ entries, activeEntry, popoverId, onSelectBeacon, o
       <directionalLight position={[-12, 20, 14]} intensity={isDay ? 0.95 : 0.62} />
       <Suspense fallback={null}>
         <HouseOverview selectedId={activeEntry?.roomId} onRoomSelect={() => {}} onSelect={() => {}} leds={leds || {}} sensorData={sensorData || {}} isDay={isDay} showPins={false} />
-        {visibleMarkers.map((item) => (
-          <MinimalAlarmBeacon key={item.id} entry={item} isSelected={activeEntry?.id === item.id} showPopover={popoverId === item.id} onSelectBeacon={onSelectBeacon} compact={compact} alertColor={alertColor} warnColor={warnColor} />
+        {visibleMarkers.map((item, index) => (
+          <MinimalAlarmBeacon key={`${item.id}-${index}`} entry={item} isSelected={activeEntry?.id === item.id} showPopover={popoverId === item.id} onSelectBeacon={onSelectBeacon} compact={compact} alertColor={alertColor} warnColor={warnColor} />
         ))}
       </Suspense>
       <OrbitControls makeDefault enablePan={false} enableZoom={false} enableRotate={!compact} minDistance={30} maxDistance={90} maxPolarAngle={Math.PI / 2.25} target={[0, -0.25, 0]} />
@@ -241,7 +247,7 @@ function AlertList({ entries, activeId, onSelect, onDelete, compact = false, lim
           <Typography sx={{ fontSize: compact ? 7.5 : 9, fontWeight: 600, color: "text.secondary", letterSpacing: "0.3px" }}>{emptyText || "No alerts — all sensors normal"}</Typography>
         </Box>
       )}
-      {shown.map((entry) => {
+      {shown.map((entry, index) => {
         const cat = CATEGORIES[entry.category] || CATEGORIES.system;
         const room = ROOMS.find((r) => r.id === entry.roomId);
         const active = entry.id === activeId;
@@ -249,7 +255,7 @@ function AlertList({ entries, activeId, onSelect, onDelete, compact = false, lim
         const levelColor = entry.level === "alert" ? alertColor : entry.level === "warn" ? warnColor : "#7dd3fc";
         return (
           <Box
-            key={entry.id}
+            key={`${entry.id}-${index}`}
             onClick={() => onSelect(entry.id)}
             sx={{
               position: "relative",

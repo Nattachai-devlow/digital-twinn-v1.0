@@ -161,15 +161,31 @@ function pruneAlertLogList(logs, now = Date.now()) {
   return logs.filter((log) => !isAlertExpired(log, now));
 }
 
+function alertSignature(log) {
+  return [
+    log?.level ?? "",
+    log?.message ?? "",
+    log?.detail ?? "",
+    log?.roomId ?? "",
+    alertTimestamp(log),
+  ].join("|");
+}
+
 function mergeAlertLogs(primary = [], secondary = []) {
-  const byId = new Map();
+  const byKey = new Map();
+  const seenSignatures = new Set();
   [
     ...(Array.isArray(primary) ? primary : []),
     ...(Array.isArray(secondary) ? secondary : []),
   ].forEach((log) => {
-    if (log?.id && !byId.has(log.id)) byId.set(log.id, log);
+    if (!log) return;
+    const signature = alertSignature(log);
+    const key = log.id || signature;
+    if (byKey.has(key) || seenSignatures.has(signature)) return;
+    seenSignatures.add(signature);
+    byKey.set(key, log);
   });
-  return pruneAlertLogList(Array.from(byId.values()))
+  return pruneAlertLogList(Array.from(byKey.values()))
     .sort((a, b) => alertTimestamp(b) - alertTimestamp(a))
     .slice(0, MAX_ALERT_LOGS);
 }
@@ -437,8 +453,29 @@ export function useMqtt() {
     [publishMQTT],
   );
 
-  const toggleMQTTConnection = useCallback(() => {
+  const resetLiveData = useCallback(() => {
     cancelBatchedState();
+    setWokwiResponded(false);
+    setSensorData(makeEmptySensorData());
+    setRoomClimate(makeEmptyRooms());
+    setRoomHistory(makeEmptyRoomHistories());
+    setTempHistory([]);
+    setHumHistory([]);
+    setGasHistory([]);
+    setPmHistory([]);
+    setPzemHistory([]);
+    setSystemInfo({
+      ip: "-",
+      subnet: "-",
+      gateway: "-",
+      mac: "-",
+      rssi: "-",
+      clientId: "-",
+    });
+    alertStateRef.current = new Map();
+  }, [cancelBatchedState, setWokwiResponded]);
+
+  const toggleMQTTConnection = useCallback(() => {
     if (isConnected) {
       manualDisconnectRef.current = true;
       pushBrokerLog({
@@ -450,15 +487,7 @@ export function useMqtt() {
       });
       if (mqttClientRef.current) mqttClientRef.current.disconnect();
       setIsConnected(false);
-      setWokwiResponded(false);
-      setSensorData(makeEmptySensorData());
-      setRoomClimate(makeEmptyRooms());
-      setRoomHistory(makeEmptyRoomHistories());
-      setTempHistory([]);
-      setHumHistory([]);
-      setGasHistory([]);
-      setPmHistory([]);
-      setPzemHistory([]);
+      resetLiveData();
       return;
     }
 
@@ -475,8 +504,8 @@ export function useMqtt() {
     }
 
     manualDisconnectRef.current = false;
+    resetLiveData();
     setConnecting(true);
-    setWokwiResponded(false);
 
     const clientId =
       MQTT_CONFIG.clientPrefix + Math.random().toString(16).substring(2, 8);
@@ -508,15 +537,9 @@ export function useMqtt() {
         level: "alert",
       });
       console.warn("MQTT Connection Lost:", responseObject?.errorMessage);
-      cancelBatchedState();
       setIsConnected(false);
       setConnecting(false);
-      setWokwiResponded(false);
-      setSensorData(makeEmptySensorData());
-      setRoomClimate(makeEmptyRooms());
-      setRoomHistory(makeEmptyRoomHistories());
-      setPmHistory([]);
-      setPzemHistory([]);
+      resetLiveData();
     };
 
     client.onMessageArrived = (message) => {
@@ -916,6 +939,7 @@ export function useMqtt() {
     isConnected,
     password,
     port,
+    resetLiveData,
     setWokwiResponded,
     username,
   ]);
@@ -925,7 +949,12 @@ export function useMqtt() {
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => () => cancelBatchedState(), [cancelBatchedState]);
+  useEffect(() => () => {
+    cancelBatchedState();
+    if (mqttClientRef.current?.isConnected?.()) {
+      try { mqttClientRef.current.disconnect(); } catch {}
+    }
+  }, [cancelBatchedState]);
 
   const roomClimateWithFreshness = useMemo(() => {
     const now = Date.now();
@@ -995,9 +1024,7 @@ export function useMqtt() {
     alertStateRef.current = next;
 
     if (newLogs.length) {
-      setAlertLogs((prev) =>
-        [...[...newLogs].reverse(), ...prev].slice(0, MAX_ALERT_LOGS),
-      );
+      setAlertLogs((prev) => mergeAlertLogs([...newLogs].reverse(), prev));
       newLogs.forEach(publishAlert);
       if (isSupabaseConfigured) {
         const ids = newLogs.map((log) => log.id);

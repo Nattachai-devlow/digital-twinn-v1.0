@@ -233,6 +233,8 @@ function AppContent() {
             settingsActive={showMqttConfig}
             onOpenMqttConfig={handleOpenMqttConfig}
             onOpenSystemSettings={handleOpenSystemSettings}
+            isConnected={isConnected}
+            connecting={connecting}
           />
 
           {/* Page transition wrapper — key เปลี่ยนตามหน้า ทำให้ animation เล่นทุกครั้ง */}

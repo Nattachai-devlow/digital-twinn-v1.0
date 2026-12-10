@@ -1,6 +1,15 @@
 // src/components/ui/MainNav.jsx
 import React, { useState } from "react";
-import { Typography, Box, Menu, MenuItem, Divider } from "@mui/material";
+import {
+  Typography,
+  Box,
+  Menu,
+  MenuItem,
+  Divider,
+  Chip,
+  Tooltip,
+} from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
 import HomeIcon from "@mui/icons-material/Home";
 import VideocamIcon from "@mui/icons-material/Videocam";
 import InsightsIcon from "@mui/icons-material/Insights";
@@ -65,14 +74,38 @@ export default function MainNav({
   settingsActive = false,
   onOpenMqttConfig,
   onOpenSystemSettings,
+  isConnected = false,
+  connecting = false,
 }) {
   const { t, accent } = useSettings();
+  const theme = useTheme();
   const NAV_RED = accent.main;
   const [settingsAnchor, setSettingsAnchor] = useState(null);
   const settingsOpen = Boolean(settingsAnchor);
   const highlightSetting = settingsActive || settingsOpen;
 
   const closeSettings = () => setSettingsAnchor(null);
+
+  const mqttStatus = connecting
+    ? {
+        label: "CONNECTING",
+        color: theme.palette.warning.main,
+        title: "MQTT • กำลังเชื่อมต่อ",
+        pulse: true,
+      }
+    : isConnected
+      ? {
+          label: "ONLINE",
+          color: theme.palette.success.main,
+          title: "MQTT • ออนไลน์",
+          pulse: false,
+        }
+      : {
+          label: "OFFLINE",
+          color: "#71717a",
+          title: "MQTT • ออฟไลน์",
+          pulse: false,
+        };
 
   const handleMqttConfig = () => {
     closeSettings();
@@ -233,6 +266,58 @@ export default function MainNav({
       </Box>
 
       <Box sx={{ flexGrow: 1, minWidth: 4 }} />
+
+      {/* MQTT connection status — small online pill next to Setting */}
+      {(isConnected || connecting) && (
+        <Tooltip title={mqttStatus.title} arrow>
+          <Chip
+            size="small"
+            label={mqttStatus.label}
+            icon={
+              <Box
+                component="span"
+                sx={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: "50%",
+                  backgroundColor: mqttStatus.color,
+                  boxShadow: `0 0 6px ${mqttStatus.color}`,
+                  "@keyframes mqttDotPulse": {
+                    "0%, 100%": { opacity: 1 },
+                    "50%": { opacity: 0.3 },
+                  },
+                  animation: mqttStatus.pulse
+                    ? "mqttDotPulse 1.2s ease-in-out infinite"
+                    : "none",
+                }}
+              />
+            }
+            sx={{
+              height: 22,
+              mr: { xs: 0.5, md: 1 },
+              flexShrink: 0,
+              px: 0.25,
+              fontFamily: NAV_FONT,
+              fontSize: 9,
+              fontWeight: 800,
+              letterSpacing: "0.6px",
+              color: `${mqttStatus.color} !important`,
+              backgroundColor: `${alpha(mqttStatus.color, 0.12)} !important`,
+              border: `1px solid ${alpha(mqttStatus.color, 0.5)}`,
+              borderRadius: "4px",
+              "& .MuiChip-icon": {
+                ml: 0.6,
+                mr: -0.1,
+                color: "inherit",
+              },
+              "& .MuiChip-label": {
+                px: 0.6,
+                display: { xs: "none", sm: "block" },
+              },
+            }}
+          />
+        </Tooltip>
+      )}
 
       {/* Right Controls: Setting Button */}
       <Box

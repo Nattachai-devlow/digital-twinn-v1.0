@@ -24,6 +24,7 @@ const textEncoder =
   typeof TextEncoder === "undefined" ? null : new TextEncoder();
 
 let seq = 0;
+const SESSION_ID = Math.random().toString(36).slice(2, 10);
 const listeners = new Set();
 let entries = [];
 let pendingEntries = [];
@@ -69,9 +70,39 @@ function dateStr(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function auditSignature(entry) {
+  return [
+    entry?.direction ?? "",
+    entry?.event ?? "",
+    entry?.topic ?? "",
+    entry?.payload ?? "",
+    Number(entry?.ts) || 0,
+  ].join("|");
+}
+
+// Merge log lists while dropping duplicates by real id first, then by an
+// id-independent signature (direction/topic/payload + timestamp) so the same
+// MQTT event coming back from Supabase never renders twice.
+function mergeAuditEntries(...lists) {
+  const byKey = new Map();
+  const seenSignatures = new Set();
+  lists.flat().forEach((entry) => {
+    if (!entry || isExpired(Number(entry.ts))) return;
+    const signature = auditSignature(entry);
+    if (seenSignatures.has(signature)) return;
+    const key = entry.id || signature;
+    if (byKey.has(key)) return;
+    seenSignatures.add(signature);
+    byKey.set(key, entry);
+  });
+  return Array.from(byKey.values())
+    .sort((a, b) => Number(b.ts) - Number(a.ts))
+    .slice(0, MAX_ENTRIES);
+}
+
 function flushPending(notify) {
   if (pendingEntries.length) {
-    entries = pendingEntries.reverse().concat(entries).slice(0, MAX_ENTRIES);
+    entries = mergeAuditEntries([...pendingEntries].reverse(), entries);
     pendingEntries = [];
   }
   if (notify && listeners.size) listeners.forEach((fn) => fn());
@@ -129,14 +160,7 @@ function applyRemoteAudit(remote, startedAt) {
       !remoteIds.has(entry.id) &&
       Number(entry.ts) > startedAt - SYNC_GRACE_MS,
   );
-  const byId = new Map();
-  [...remote, ...notYetPersisted].forEach((entry) => {
-    if (!entry?.id || isExpired(Number(entry.ts))) return;
-    if (!byId.has(entry.id)) byId.set(entry.id, entry);
-  });
-  entries = Array.from(byId.values())
-    .sort((a, b) => Number(b.ts) - Number(a.ts))
-    .slice(0, MAX_ENTRIES);
+  entries = mergeAuditEntries(remote, notYetPersisted);
   listeners.forEach((fn) => fn());
 }
 
@@ -153,9 +177,7 @@ function startRemoteSync() {
   subscribeAuditLogChanges({
     onUpsert: (entry) => {
       if (!entry?.id) return;
-      entries = [entry, ...entries.filter((item) => item.id !== entry.id)]
-        .sort((a, b) => Number(b.ts) - Number(a.ts))
-        .slice(0, MAX_ENTRIES);
+      entries = mergeAuditEntries([entry], entries);
       listeners.forEach((fn) => fn());
     },
     onDelete: (row) => {
@@ -190,14 +212,7 @@ export async function loadBrokerLogHistory() {
       flushPending(false);
     }
 
-    const byId = new Map();
-    [...entries, ...remote].forEach((entry) => {
-      if (!entry?.id || isExpired(Number(entry.ts))) return;
-      if (!byId.has(entry.id)) byId.set(entry.id, entry);
-    });
-    entries = Array.from(byId.values())
-      .sort((a, b) => Number(b.ts) - Number(a.ts))
-      .slice(0, MAX_ENTRIES);
+    entries = mergeAuditEntries(entries, remote);
     historyLoaded = true;
     listeners.forEach((fn) => fn());
   })().finally(() => {
@@ -248,7 +263,7 @@ export function pushBrokerLog({
   const date = new Date(ts);
   seq += 1;
   const entry = {
-    id: `broker-${seq}-${ts}`,
+    id: `broker-${SESSION_ID}-${seq}-${ts}`,
     seq,
     ts,
     time: timeStr(date),

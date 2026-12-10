@@ -27,6 +27,10 @@ import { useSettings } from "../../context/SettingsContext";
 
 export { ROOM_ICONS };
 
+const CANVAS_DPR = [1, 1.75];
+const CANVAS_GL = { antialias: true, powerPreference: "high-performance" };
+const CANVAS_CAMERA = { position: [11, 7, 13], fov: 42, near: 0.5, far: 120 };
+
 function RoomLegend({ selectedId, onSelect }) {
   const { t } = useSettings();
   return (
@@ -198,6 +202,18 @@ function CameraRig({ focus, controlsRef }) {
   return null;
 }
 
+// อัปเดต shadow map เฉพาะตอนสลับกลางวัน/กลางคืน (isDay) เท่านั้น
+// ไม่ผูกกับข้อมูล MQTT/sensorData เพื่อไม่ให้ re-render ถี่แล้วคำนวณเงาซ้ำ
+function ShadowController({ isDay }) {
+  const gl = useThree((s) => s.gl);
+
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+  }, [gl, isDay]);
+
+  return null;
+}
+
 export default function OverviewCanvas({
   leds,
   sensorData,
@@ -246,16 +262,15 @@ export default function OverviewCanvas({
       }}
     >
       <Canvas
-        shadows
-        dpr={[1, 1.75]}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
-        camera={{ position: [11, 7, 13], fov: 42, near: 0.5, far: 120 }}
+        shadows="basic"
+        dpr={CANVAS_DPR}
+        gl={CANVAS_GL}
+        camera={CANVAS_CAMERA}
         onCreated={({ gl }) => {
-          gl.shadowMap.type = THREE.PCFSoftShadowMap;
+          gl.shadowMap.type = THREE.PCFShadowMap;
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = isDay ? 1.05 : 0.96;
           gl.shadowMap.autoUpdate = false;
-          gl.shadowMap.needsUpdate = true;
         }}
       >
         <color attach="background" args={[isDay ? "#0d0d10" : "#0b0b0f"]} />
@@ -270,6 +285,7 @@ export default function OverviewCanvas({
           maxPolarAngle={Math.PI / 2 - 0.03}
         />
         <CameraRig focus={cctvId} controlsRef={controlsRef} />
+        <ShadowController isDay={isDay} />
         <HouseOverview
           selectedId={selectedId}
           onRoomSelect={onRoomSelect}
