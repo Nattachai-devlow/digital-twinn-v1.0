@@ -7,7 +7,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import ElectricMeterIcon from "@mui/icons-material/ElectricMeter";
+import ElectricMeterOutlinedIcon from "@mui/icons-material/ElectricMeterOutlined";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 
 import EnergyDiagram from "../energy/EnergyDiagram";
@@ -60,7 +60,7 @@ export default function EnergyMiniCard({ onOpenEnergy, pzem }) {
 
   return (
     <Paper
-      className="hud-frame hud-sweep header-entry overview-mini-panel"
+      className="hud-frame header-entry overview-mini-panel"
       elevation={0}
       sx={{
         position: "relative",
@@ -72,7 +72,6 @@ export default function EnergyMiniCard({ onOpenEnergy, pzem }) {
         overflow: "hidden",
       }}
     >
-      <div className="sweep-line" />
       <Box
         sx={{
           p: 0.8,
@@ -85,7 +84,7 @@ export default function EnergyMiniCard({ onOpenEnergy, pzem }) {
         }}
       >
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexShrink: 0 }}>
-          <ElectricMeterIcon sx={{ fontSize: 13, color: "primary.main" }} />
+          <ElectricMeterOutlinedIcon sx={{ fontSize: 14, color: "primary.main" }} />
           <Typography
             noWrap
             className="hud-title"

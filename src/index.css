@@ -781,7 +781,7 @@ body {
 
 /* ---------- Audit log entry ---------- */
 .audit-entry {
-  animation: fade-in-left 0.3s ease-out;
+  animation: none;
 }
 
 /* ---------- Page transition (สลับหน้า Overview <-> Room detail) ---------- */
@@ -1574,6 +1574,16 @@ body {
   50% { opacity: 1; transform: scale(1.25); }
 }
 
+@keyframes energyGraphDraw {
+  from { stroke-dashoffset: 120; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes energyGraphRise {
+  from { opacity: 0.25; transform: scaleY(0.15); }
+  to { opacity: 0.9; transform: scaleY(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .energy-card-sheen,
   .energy-card-icon,
@@ -1581,6 +1591,12 @@ body {
   .energy-live-dot,
   .energy-plan-flow {
     animation: none;
+  }
+  .energy-metric-card .energy-graph-line,
+  .energy-metric-card .energy-graph-area {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    transform: none !important;
   }
 }
 

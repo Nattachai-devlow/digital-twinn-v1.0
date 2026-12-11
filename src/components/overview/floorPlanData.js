@@ -126,8 +126,7 @@ export const ROOM_DEVICES = {
       icon: "thermostat",
       kind: "sensor",
     },
-    { id: "ultrasonic", label: "Ultrasonic", icon: "distance", kind: "sensor" },
-    { id: "led4", label: "LED 4 · Living Light", icon: "light", kind: "actuator" },
+    { id: "led4", label: "LED 4 A� Living Light", icon: "light", kind: "actuator" },
   ],
 };
 

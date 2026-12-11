@@ -279,20 +279,23 @@ function AuditLogPanel() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return entries.filter((entry) => {
-      if (filter !== "all" && entry.direction !== filter) return false;
-      if (!q) return true;
-      return (
-        entry.topic.toLowerCase().includes(q) ||
-        entry.payload.toLowerCase().includes(q) ||
-        entry.event.toLowerCase().includes(q)
-      );
-    });
+    const out = [];
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (filter !== "all" && entry.direction !== filter) continue;
+      if (q) {
+        const hay = `${entry.topic || ""}\n${entry.payload || ""}\n${entry.event || ""}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      out.push(entry);
+      if (out.length >= 180) break;
+    }
+    return out;
   }, [entries, filter, query]);
 
   return (
     <Paper
-      className="hud-frame hud-sweep header-entry"
+      className="hud-frame header-entry"
       elevation={0}
       sx={{
         borderRadius: 0,
@@ -302,7 +305,6 @@ function AuditLogPanel() {
         overflow: "hidden",
       }}
     >
-      <div className="sweep-line" />
       <Stack
         direction="row"
         alignItems="center"
@@ -506,7 +508,7 @@ function AuditLogPanel() {
 
         {filtered.map((entry, index) => (
           <AuditLogRow
-            key={`${entry.id}-${index}`}
+            key={entry.id || index}
             entry={entry}
             theme={theme}
             directionTone={directionTone}

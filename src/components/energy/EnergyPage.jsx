@@ -10,11 +10,11 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import BoltIcon from "@mui/icons-material/Bolt";
-import InsightsIcon from "@mui/icons-material/Insights";
-import SettingsInputAntennaIcon from "@mui/icons-material/SettingsInputAntenna";
-import SpeedIcon from "@mui/icons-material/Speed";
-import RouterIcon from "@mui/icons-material/Router";
+import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
+import ShowChartRoundedIcon from "@mui/icons-material/ShowChartRounded";
+import ElectricMeterOutlinedIcon from "@mui/icons-material/ElectricMeterOutlined";
+import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 
 import EnergyCard from "./EnergyCard";
 import EnergyDiagram from "./EnergyDiagram";
@@ -39,11 +39,12 @@ const LEGEND_ITEMS = [
   { color: ENERGY_COLORS.cabinet, label: "CONTROL CABINET" },
 ];
 
-export default function EnergyPage({ sensorData }) {
+export default function EnergyPage({ sensorData, pzemHistory = [] }) {
   const snapshot = useMemo(
     () => getEnergySnapshot(sensorData?.pzem),
     [sensorData?.pzem]
   );
+  const history = useMemo(() => (pzemHistory || []).slice(-24), [pzemHistory]);
   const [selectedNode, setSelectedNode] = useState(null);
 
   const handleSelectNode = (node) => {
@@ -59,6 +60,12 @@ export default function EnergyPage({ sensorData }) {
   const voltagePercent = percent(pzem.voltage, 80, 260);
   const powerPercent = percent(pzem.power, 0, 2300);
   const energyPercent = percent(pzem.energy, 0, 9999.99);
+  const pfPercent = percent(pzem.powerFactor, 0, 1);
+  const seriesFor = (key, current) => {
+    const vals = history.map((row) => row?.[key]).filter((v) => Number.isFinite(v));
+    if (vals.length) return vals;
+    return Number.isFinite(current) ? [current * 0.96, current] : [];
+  };
   const withUnit = (value, digits, unit) => {
     const text = formatNumber(value, digits);
     return text === "No data" ? text : `${text} ${unit}`;
@@ -85,13 +92,7 @@ export default function EnergyPage({ sensorData }) {
         spacing={1}
         sx={{ alignItems: "center", mb: 1, flexShrink: 0 }}
       >
-        <BoltIcon
-          sx={{
-            fontSize: 24,
-            color: ENERGY_COLORS.ac,
-            filter: "drop-shadow(0 0 6px rgba(245,158,11,0.65))",
-          }}
-        />
+        <BoltOutlinedIcon sx={{ fontSize: 22, color: ENERGY_COLORS.ac, opacity: 0.95 }} />
         <Box sx={{ minWidth: 0 }}>
           <Typography
             variant="h6"
@@ -139,7 +140,7 @@ export default function EnergyPage({ sensorData }) {
         }}
       >
         <Paper
-          className="hud-frame hud-sweep header-entry"
+          className="hud-frame header-entry"
           elevation={0}
           sx={{
             position: "relative",
@@ -157,7 +158,6 @@ export default function EnergyPage({ sensorData }) {
             boxShadow: "0 8px 30px rgba(0,0,0,0.7)",
           }}
         >
-          <div className="sweep-line" />
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.8, flexShrink: 0 }}>
             <Typography
               className="data-readout"
@@ -215,7 +215,7 @@ export default function EnergyPage({ sensorData }) {
           }}
         >
           <EnergyCard
-            icon={<BoltIcon sx={{ fontSize: 16 }} />}
+            icon={<BoltOutlinedIcon sx={{ fontSize: 17 }} />}
             label="AC VOLTAGE"
             accent={ENERGY_COLORS.ac}
             value={withUnit(pzem.voltage, 1, "V")}
@@ -227,10 +227,11 @@ export default function EnergyPage({ sensorData }) {
               { label: "RANGE", value: "80–260 V" },
             ]}
             progress={voltagePercent}
+            series={seriesFor("voltage", pzem.voltage)}
             footer="PZEM-004T voltage input"
           />
           <EnergyCard
-            icon={<InsightsIcon sx={{ fontSize: 16 }} />}
+            icon={<ShowChartRoundedIcon sx={{ fontSize: 17 }} />}
             label="ACTIVE POWER"
             accent="#ff4d5a"
             value={formatNumber(pzem.power)}
@@ -242,6 +243,7 @@ export default function EnergyPage({ sensorData }) {
               { label: "RANGE", value: "0–2300 W" },
             ]}
             progress={powerPercent}
+            series={seriesFor("power", pzem.power)}
             footer={
               pzem.power === null
                 ? "No data"
@@ -249,7 +251,7 @@ export default function EnergyPage({ sensorData }) {
             }
           />
           <EnergyCard
-            icon={<SettingsInputAntennaIcon sx={{ fontSize: 16 }} />}
+            icon={<ElectricMeterOutlinedIcon sx={{ fontSize: 17 }} />}
             label="ENERGY TOTAL"
             accent={ENERGY_COLORS.dc}
             value={formatNumber(pzem.energy, 3)}
@@ -261,10 +263,11 @@ export default function EnergyPage({ sensorData }) {
               { label: "RANGE", value: "0–9999.99" },
             ]}
             progress={energyPercent}
+            series={seriesFor("energy", pzem.energy)}
             footer="Accumulated AC energy from PZEM"
           />
           <EnergyCard
-            icon={<SpeedIcon sx={{ fontSize: 16 }} />}
+            icon={<TuneRoundedIcon sx={{ fontSize: 17 }} />}
             label="POWER QUALITY"
             accent={ENERGY_COLORS.load}
             value={formatNumber(pzem.powerFactor, 2)}
@@ -275,12 +278,13 @@ export default function EnergyPage({ sensorData }) {
               { label: "CURRENT", value: formatNumber(pzem.current, 3), unit: "A" },
               { label: "RANGE", value: "45–65 Hz" },
             ]}
-            progress={pzem.powerFactor === null ? 0 : pzem.powerFactor * 100}
+            progress={pfPercent}
+            series={seriesFor("powerFactor", pzem.powerFactor)}
             footer="Power factor and mains frequency"
           />
 
           <Card
-            className="hud-frame hud-sweep header-entry"
+            className="hud-frame header-entry"
             elevation={0}
             sx={{
               position: "relative",
@@ -294,8 +298,7 @@ export default function EnergyPage({ sensorData }) {
               borderColor: "rgba(var(--accent-rgb),0.32)",
             }}
           >
-            <div className="sweep-line" />
-            <CardContent
+              <CardContent
               sx={{
                 p: "9px !important",
                 height: "100%",
@@ -307,7 +310,7 @@ export default function EnergyPage({ sensorData }) {
               }}
             >
               <Stack direction="row" spacing={0.8} sx={{ alignItems: "center", flexShrink: 0 }}>
-                <RouterIcon sx={{ fontSize: 15, color: "#f5f5f5" }} />
+                <AccountTreeOutlinedIcon sx={{ fontSize: 15, color: "#a3a3a3" }} />
                 <Typography
                   className="data-readout"
                   sx={{ fontSize: 9, fontWeight: 900, letterSpacing: 1.3, color: "#f5f5f5" }}

@@ -263,7 +263,10 @@ function AppContent() {
                 isDay={isDay}
               />
             ) : navTab === "energy" ? (
-              <EnergyPage sensorData={displaySensorData} />
+              <EnergyPage
+                sensorData={displaySensorData}
+                pzemHistory={displaySensorData.pzem?.hasData ? pzemHistory : []}
+              />
             ) : detailRoom ? (
               <>
                 {/* หน้ารายละเอียดห้องย่อย — Bedroom ใช้โมเดล Smart Room,

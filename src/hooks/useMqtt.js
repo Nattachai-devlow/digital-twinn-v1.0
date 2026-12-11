@@ -66,7 +66,6 @@ function detectRoomData(data, now = Date.now()) {
 function makeEmptySensorData() {
   return {
     dht22: { temp: "N/A", humidity: "N/A" },
-    ultrasonic: { distance: "N/A" },
     mq2: { ppm: "N/A", status: "OFFLINE" },
     outdoorPm: { pm1: null, pm25: null, pm10: null, lastUpdate: null },
     pzem: {
@@ -656,15 +655,6 @@ export function useMqtt() {
         } else if (rxTopic === MQTT_TOPICS.humidLiving) {
           const val = parseFloat(payload);
           if (!isNaN(val)) setRoomVal("living", "humidity", val);
-        } else if (rxTopic === MQTT_TOPICS.distance) {
-          const val = parseFloat(payload);
-          if (!isNaN(val)) {
-            const validDist = val < 0 ? "N/A" : val;
-            setSensorData((prev) => ({
-              ...prev,
-              ultrasonic: { distance: validDist },
-            }));
-          }
         } else if (rxTopic === MQTT_TOPICS.gas) {
           const rawVal = parseFloat(payload);
           if (!isNaN(rawVal)) {
@@ -781,19 +771,23 @@ export function useMqtt() {
                   lastUpdate: Date.now(),
                 },
               }));
-              if (reading.power !== undefined) {
+              if (Object.keys(reading).length) {
                 setPzemHistory((prev) => {
                   const last = prev[prev.length - 1];
+                  const nextPoint = {
+                    time: timeStr,
+                    value: reading.power ?? last?.value ?? null,
+                    power: reading.power ?? last?.power ?? null,
+                    voltage: reading.voltage ?? last?.voltage ?? null,
+                    current: reading.current ?? last?.current ?? null,
+                    energy: reading.energy ?? last?.energy ?? null,
+                    frequency: reading.frequency ?? last?.frequency ?? null,
+                    powerFactor: reading.powerFactor ?? last?.powerFactor ?? null,
+                  };
                   if (last && last.time === timeStr) {
-                    return [
-                      ...prev.slice(0, -1),
-                      { time: timeStr, value: reading.power },
-                    ];
+                    return [...prev.slice(0, -1), nextPoint];
                   }
-                  return [
-                    ...prev.slice(-29),
-                    { time: timeStr, value: reading.power },
-                  ];
+                  return [...prev.slice(-29), nextPoint];
                 });
               }
             }
@@ -802,18 +796,32 @@ export function useMqtt() {
           }
         } else if (rxTopic === MQTT_TOPICS.pzemVoltage) {
           const val = parseFloat(payload);
-          if (!isNaN(val))
+          if (!isNaN(val)) {
             setSensorData((p) => ({
               ...p,
               pzem: { ...p.pzem, voltage: val, lastUpdate: Date.now() },
             }));
+            setPzemHistory((prev) => {
+              const last = prev[prev.length - 1];
+              const nextPoint = { ...(last || {}), time: timeStr, voltage: val, value: last?.power ?? last?.value ?? null };
+              if (last && last.time === timeStr) return [...prev.slice(0, -1), nextPoint];
+              return [...prev.slice(-29), nextPoint];
+            });
+          }
         } else if (rxTopic === MQTT_TOPICS.pzemCurrent) {
           const val = parseFloat(payload);
-          if (!isNaN(val))
+          if (!isNaN(val)) {
             setSensorData((p) => ({
               ...p,
               pzem: { ...p.pzem, current: val, lastUpdate: Date.now() },
             }));
+            setPzemHistory((prev) => {
+              const last = prev[prev.length - 1];
+              const nextPoint = { ...(last || {}), time: timeStr, current: val, value: last?.power ?? last?.value ?? null };
+              if (last && last.time === timeStr) return [...prev.slice(0, -1), nextPoint];
+              return [...prev.slice(-29), nextPoint];
+            });
+          }
         } else if (rxTopic === MQTT_TOPICS.pzemPower) {
           const val = parseFloat(payload);
           if (!isNaN(val)) {
@@ -823,33 +831,53 @@ export function useMqtt() {
             }));
             setPzemHistory((prev) => {
               const last = prev[prev.length - 1];
-              if (last && last.time === timeStr) {
-                return [...prev.slice(0, -1), { time: timeStr, value: val }];
-              }
-              return [...prev.slice(-29), { time: timeStr, value: val }];
+              const nextPoint = { ...(last || {}), time: timeStr, power: val, value: val };
+              if (last && last.time === timeStr) return [...prev.slice(0, -1), nextPoint];
+              return [...prev.slice(-29), nextPoint];
             });
           }
         } else if (rxTopic === MQTT_TOPICS.pzemEnergy) {
           const val = parseFloat(payload);
-          if (!isNaN(val))
+          if (!isNaN(val)) {
             setSensorData((p) => ({
               ...p,
               pzem: { ...p.pzem, energy: val, lastUpdate: Date.now() },
             }));
+            setPzemHistory((prev) => {
+              const last = prev[prev.length - 1];
+              const nextPoint = { ...(last || {}), time: timeStr, energy: val, value: last?.power ?? last?.value ?? null };
+              if (last && last.time === timeStr) return [...prev.slice(0, -1), nextPoint];
+              return [...prev.slice(-29), nextPoint];
+            });
+          }
         } else if (rxTopic === MQTT_TOPICS.pzemFrequency) {
           const val = parseFloat(payload);
-          if (!isNaN(val))
+          if (!isNaN(val)) {
             setSensorData((p) => ({
               ...p,
               pzem: { ...p.pzem, frequency: val, lastUpdate: Date.now() },
             }));
+            setPzemHistory((prev) => {
+              const last = prev[prev.length - 1];
+              const nextPoint = { ...(last || {}), time: timeStr, frequency: val, value: last?.power ?? last?.value ?? null };
+              if (last && last.time === timeStr) return [...prev.slice(0, -1), nextPoint];
+              return [...prev.slice(-29), nextPoint];
+            });
+          }
         } else if (rxTopic === MQTT_TOPICS.pzemPf) {
           const val = parseFloat(payload);
-          if (!isNaN(val))
+          if (!isNaN(val)) {
             setSensorData((p) => ({
               ...p,
               pzem: { ...p.pzem, powerFactor: val, lastUpdate: Date.now() },
             }));
+            setPzemHistory((prev) => {
+              const last = prev[prev.length - 1];
+              const nextPoint = { ...(last || {}), time: timeStr, powerFactor: val, value: last?.power ?? last?.value ?? null };
+              if (last && last.time === timeStr) return [...prev.slice(0, -1), nextPoint];
+              return [...prev.slice(-29), nextPoint];
+            });
+          }
         } else if (rxTopic.startsWith(MQTT_TOPICS.ledStatusPrefix)) {
           const ledId = mqttLedIdFromStatusTopic(rxTopic);
           if (ledId && Date.now() > (manualLockRef.current[ledId] || 0)) {
